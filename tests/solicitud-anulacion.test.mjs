@@ -10,7 +10,7 @@ import { Ban } from "lucide-react";
 
 function load(file, imports = {}) {
   const source = readFileSync(
-    new URL(`../src/lib/${file}`, import.meta.url),
+    new URL(`../src/${file}`, import.meta.url),
     "utf8",
   );
   const { outputText } = ts.transpileModule(source, {
@@ -28,7 +28,7 @@ function load(file, imports = {}) {
 }
 
 test("oculta Solicitar Anulación en borradores, anuladas y sin permiso", () => {
-  const { puedeSolicitarAnulacion } = load("solicitud-anulacion-types.ts");
+  const { puedeSolicitarAnulacion } = load("lib/types/solicitud-anulacion.ts");
   for (const estado of ["Borrador", "BORRADOR", "ANULADA", "RECHAZADA"]) {
     assert.equal(puedeSolicitarAnulacion(estado, true), false);
   }
@@ -39,7 +39,7 @@ test("oculta Solicitar Anulación en borradores, anuladas y sin permiso", () => 
 });
 
 test("rechazo requiere una observación con contenido", () => {
-  const { puedeResolverSolicitud } = load("solicitud-anulacion-types.ts");
+  const { puedeResolverSolicitud } = load("lib/types/solicitud-anulacion.ts");
   assert.equal(puedeResolverSolicitud("RECHAZADA", "  "), false);
   assert.equal(puedeResolverSolicitud("RECHAZADA", "No procede"), true);
   assert.equal(puedeResolverSolicitud("APROBADA", ""), true);
@@ -57,7 +57,7 @@ test("Axios usa las rutas, bodies y ámbito correctos sin enviar identidades", a
       },
     ]),
   );
-  const service = load("solicitud-anulacion-api.ts", { "@/lib/api": { api } });
+  const service = load("lib/api/solicitud-anulacion.ts", { "@/lib/api/client": { api } });
   const headers = { "x-scope-id": "2" };
   await service.crearSolicitud(42, "Error", headers);
   await service.obtenerPendientes(headers);
@@ -90,7 +90,7 @@ test("Axios usa las rutas, bodies y ámbito correctos sin enviar identidades", a
 });
 
 test("ruta y menú de solicitudes dependen del permiso validado, incluso para Admin", () => {
-  const { canAccessPath, getVisibleNavigationSections } = load("navigation.ts");
+  const { canAccessPath, getVisibleNavigationSections } = load("lib/utils/navigation.ts");
   assert.equal(canAccessPath("/solicitudes", []), false);
   assert.equal(canAccessPath("/solicitudes", ["Admin"]), false);
   assert.equal(
@@ -128,13 +128,13 @@ test("el componente real no renderiza el botón en borrador ni sin permiso", () 
       Button: ({ children }) => React.createElement("button", null, children),
     },
     "@/components/ui/Modal": { Modal: () => null },
-    "@/lib/solicitud-anulacion-api": {
+    "@/lib/api/solicitud-anulacion": {
       crearSolicitud: () => {
         throw new Error("No debe enviar durante el render");
       },
     },
-    "@/lib/solicitud-anulacion-types": load("solicitud-anulacion-types.ts"),
-    "@/lib/session": {
+    "@/lib/types/solicitud-anulacion": load("lib/types/solicitud-anulacion.ts"),
+    "@/context/session": {
       useSession: () => ({ can: () => allowed }),
       useQuoteHeaders: () => ({}),
     },

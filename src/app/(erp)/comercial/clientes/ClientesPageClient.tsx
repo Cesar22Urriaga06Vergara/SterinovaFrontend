@@ -3,21 +3,21 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { Pencil, Plus, Upload } from "lucide-react";
 import * as XLSX from "@e965/xlsx";
-import { api } from "@/lib/api";
+import { api } from "@/lib/api/client";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/states/EmptyState";
 import { ErrorState } from "@/components/ui/states/ErrorState";
 import { LoadingState } from "@/components/ui/states/LoadingState";
-import { getApiErrorMessage } from "@/lib/api-errors";
-import { useSession } from "@/lib/session";
-import type { Cliente } from "@/lib/cliente-types";
-import { clienteFormPayload, clienteToForm, emptyClienteForm } from "@/lib/cliente-form";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import { useSession } from "@/context/session";
+import type { Cliente } from "@/lib/types/cliente";
+import { clienteFormPayload, clienteToForm, emptyClienteForm } from "@/lib/domain/cliente-form";
 import {
   ClienteImportacion,
   mapClienteExcelRow,
-} from "@/lib/cliente-import";
+} from "@/lib/domain/cliente-import";
 
 export default function ClientesPage() {
   const { permissions } = useSession();
@@ -107,8 +107,15 @@ export default function ClientesPage() {
 
   async function toggleStatus(cliente: Cliente) {
     setError("");
+    setSuccess("");
+    const nextActive = !(cliente.activo ?? true);
     try {
-      await api.put(`/clientes/${cliente.id}`, { activo: !(cliente.activo ?? true) });
+      await api.put(`/clientes/${cliente.id}`, { activo: nextActive });
+      setSuccess(
+        nextActive
+          ? "Cliente activado correctamente."
+          : "Cliente inactivado correctamente.",
+      );
       await loadClientes();
     } catch (saveError) {
       setError(getApiErrorMessage(saveError));
@@ -261,6 +268,7 @@ export default function ClientesPage() {
                 <th className="px-4 py-3 text-caption font-semibold uppercase tracking-wide">Contacto</th>
                 <th className="px-4 py-3 text-caption font-semibold uppercase tracking-wide">Teléfono</th>
                 <th className="px-4 py-3 text-caption font-semibold uppercase tracking-wide">Email</th>
+                <th className="px-4 py-3 text-caption font-semibold uppercase tracking-wide">Estado</th>
                 <th className="px-4 py-3 text-caption font-semibold uppercase tracking-wide">Acciones</th>
               </tr>
             </thead>
@@ -275,6 +283,17 @@ export default function ClientesPage() {
                   <td className="px-4 py-3">{cliente.contacto}</td>
                   <td className="px-4 py-3">{cliente.telefono}</td>
                   <td className="px-4 py-3">{cliente.email}</td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        cliente.activo === false
+                          ? "bg-surface-border/60 text-surface-subtle"
+                          : "bg-success-light text-success-foreground"
+                      }`}
+                    >
+                      {cliente.activo === false ? "Inactivo" : "Activo"}
+                    </span>
+                  </td>
                   <td className="px-4 py-3">
                     {canEdit && (
                       <Button

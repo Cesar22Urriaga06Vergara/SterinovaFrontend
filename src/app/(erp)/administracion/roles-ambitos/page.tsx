@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
-import { api } from "@/lib/api";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { api } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/api/errors";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -12,7 +13,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
 import { ErrorState } from "@/components/ui/states/ErrorState";
 import { TableState } from "@/components/ui/states/TableState";
-import { useSession } from "@/lib/session";
+import { useSession } from "@/context/session";
 import { buildRolesAmbitosViewModel } from "./view-model";
 
 type Role = { id: number; code: string; name: string; active: boolean };
@@ -47,6 +48,10 @@ export default function RolesAmbitosPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [scopeFormOpen, setScopeFormOpen] = useState(false);
   const [scopeForm, setScopeForm] = useState<ScopeForm>(emptyScopeForm);
+  const [editingScope, setEditingScope] = useState<Scope | null>(null);
+  const [closingScope, setClosingScope] = useState<Scope | null>(null);
+  const [closeReason, setCloseReason] = useState("");
+  const [closeError, setCloseError] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [scopeFormError, setScopeFormError] = useState("");
@@ -80,8 +85,8 @@ export default function RolesAmbitosPage() {
           parentId: current.parentId || String(globalScope.id),
         }));
       }
-    } catch {
-      setError("No se pudieron cargar roles, ámbitos y asignaciones.");
+    } catch (cause) {
+      setError(getApiErrorMessage(cause));
     } finally {
       setLoading(false);
     }
@@ -117,9 +122,7 @@ export default function RolesAmbitosPage() {
       setScopeId("");
       await loadData();
     } catch (cause) {
-      const message =
-        cause instanceof Error ? cause.message : "No se pudo asignar el rol.";
-      setFormError(message);
+      setFormError(getApiErrorMessage(cause));
     } finally {
       setSaving(false);
     }
@@ -127,11 +130,13 @@ export default function RolesAmbitosPage() {
 
   async function handleRemove(assignmentId: number, userId: number) {
     setSaving(true);
+    setError("");
     try {
       await api.delete(`/users/${userId}/role-assignments/${assignmentId}`);
       setConfirmRemoval(null);
       await loadData();
-    } catch {
+    } catch (cause) {
+      setError(getApiErrorMessage(cause));
       setConfirmRemoval(null);
     } finally {
       setSaving(false);
@@ -140,15 +145,50 @@ export default function RolesAmbitosPage() {
 
   function openCreateScope() {
     const globalScope = scopes.find((scope) => scope.kind === "GLOBAL");
+    setEditingScope(null);
     setScopeForm({ ...emptyScopeForm(), parentId: String(globalScope?.id ?? 1) });
     setScopeFormError("");
     setScopeFormOpen(true);
   }
 
-  async function handleCreateScope(event: React.FormEvent<HTMLFormElement>) {
+  function openEditScope(scope: Scope) {
+    setEditingScope(scope);
+    setScopeForm({
+      code: scope.code,
+      name: scope.name,
+      kind: (scope.kind === "TEAM" || scope.kind === "PLANT" ? scope.kind : "DEPARTMENT"),
+      parentId: String(scope.parentId ?? ""),
+    });
+    setScopeFormError("");
+    setScopeFormOpen(true);
+  }
+
+  async function handleSaveScope(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canManageScopes || saving) return;
     setScopeFormError("");
+    if (editingScope) {
+      if (!scopeForm.name.trim()) {
+        setScopeFormError("Completa el nombre del ámbito.");
+        return;
+      }
+      setSaving(true);
+      try {
+        await api.patch<Scope>(`/ambitos/${editingScope.id}`, {
+          name: scopeForm.name.trim(),
+          kind: scopeForm.kind,
+        });
+        setScopeFormOpen(false);
+        setEditingScope(null);
+        setScopeForm(emptyScopeForm());
+        await loadData();
+      } catch (cause) {
+        setScopeFormError(getApiErrorMessage(cause));
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     if (!scopeForm.code.trim() || !scopeForm.name.trim() || !scopeForm.parentId) {
       setScopeFormError("Completa el código, el nombre y el ámbito padre.");
       return;
@@ -166,7 +206,30 @@ export default function RolesAmbitosPage() {
       setScopeForm(emptyScopeForm());
       await loadData();
     } catch (cause) {
-      setScopeFormError(cause instanceof Error ? cause.message : "No se pudo crear el ámbito.");
+      setScopeFormError(getApiErrorMessage(cause));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleCloseScope(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!closingScope || !canManageScopes || saving) return;
+    if (!closeReason.trim()) {
+      setCloseError("Indica el motivo del cierre del ámbito.");
+      return;
+    }
+    setSaving(true);
+    setCloseError("");
+    try {
+      await api.patch(`/ambitos/${closingScope.id}/cerrar`, {
+        motivo: closeReason.trim(),
+      });
+      setClosingScope(null);
+      setCloseReason("");
+      await loadData();
+    } catch (cause) {
+      setCloseError(getApiErrorMessage(cause));
     } finally {
       setSaving(false);
     }
@@ -291,17 +354,52 @@ export default function RolesAmbitosPage() {
                     <th className="px-4 py-3 font-semibold text-surface-subtle text-xs uppercase">Nombre</th>
                     <th className="px-4 py-3 font-semibold text-surface-subtle text-xs uppercase">Tipo</th>
                     <th className="px-4 py-3 font-semibold text-surface-subtle text-xs uppercase">Estado</th>
+                    {canManageScopes ? (
+                      <th className="px-4 py-3 font-semibold text-surface-subtle text-xs uppercase">Acciones</th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-border/60 bg-surface">
-                  {loading ? <TableState colSpan={4} message="Cargando ámbitos..." loading /> : view.scopeCount === 0 ? (
-                    <TableState colSpan={4} message="No hay ámbitos registrados. Crea el primer ámbito operativo." />
+                  {loading ? <TableState colSpan={canManageScopes ? 5 : 4} message="Cargando ámbitos..." loading /> : view.scopeCount === 0 ? (
+                    <TableState colSpan={canManageScopes ? 5 : 4} message="No hay ámbitos registrados. Crea el primer ámbito operativo." />
                   ) : scopes.map((scope) => (
                     <tr key={scope.id}>
                       <td className="px-4 py-3 font-mono">{scope.code}</td>
                       <td className="px-4 py-3">{scope.name}</td>
                       <td className="px-4 py-3">{scope.kind}</td>
                       <td className="px-4 py-3">{scope.active === false ? "Inactivo" : "Activo"}</td>
+                      {canManageScopes ? (
+                        <td className="px-4 py-3">
+                          {scope.kind !== "GLOBAL" && scope.active !== false ? (
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openEditScope(scope)}
+                                disabled={saving}
+                              >
+                                <Pencil className="h-4 w-4" aria-hidden /> Editar
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="danger"
+                                size="sm"
+                                onClick={() => {
+                                  setClosingScope(scope);
+                                  setCloseReason("");
+                                  setCloseError("");
+                                }}
+                                disabled={saving}
+                              >
+                                Cerrar
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-surface-subtle">—</span>
+                          )}
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>
@@ -322,7 +420,7 @@ export default function RolesAmbitosPage() {
                   type="number"
                   value={userId}
                   onChange={(e) => setUserId(e.target.value)}
-                  error={formError && "user" ? "Requerido" : undefined}
+                  error={formError && !userId ? "Requerido" : undefined}
                 />
                 <Select
                   label="Rol"
@@ -330,7 +428,7 @@ export default function RolesAmbitosPage() {
                   value={roleId}
                   onChange={(e) => setRoleId(e.target.value)}
                   placeholder="Selecciona un rol"
-                  error={formError && "role" ? "Requerido" : undefined}
+                  error={formError && !roleId ? "Requerido" : undefined}
                 />
                 <Select
                   label="Ámbito"
@@ -338,7 +436,7 @@ export default function RolesAmbitosPage() {
                   value={scopeId}
                   onChange={(e) => setScopeId(e.target.value)}
                   placeholder="Selecciona un ámbito"
-                  error={formError && "scope" ? "Requerido" : undefined}
+                  error={formError && !scopeId ? "Requerido" : undefined}
                 />
                 {formError && (
                   <p role="alert" className="text-sm text-error">{formError}</p>
@@ -360,21 +458,54 @@ export default function RolesAmbitosPage() {
           ) : null}
 
           {scopeFormOpen && canManageScopes ? (
-            <Modal open title="Crear ámbito operativo" onClose={() => { if (!saving) setScopeFormOpen(false); }}>
-              <form onSubmit={handleCreateScope} className="space-y-4">
-                <Input label="Código" required maxLength={100} value={scopeForm.code} onChange={(event) => setScopeForm((current) => ({ ...current, code: event.target.value }))} />
+            <Modal open title={editingScope ? `Editar ámbito ${editingScope.code}` : "Crear ámbito operativo"} onClose={() => { if (!saving) { setScopeFormOpen(false); setEditingScope(null); } }}>
+              <form onSubmit={handleSaveScope} className="space-y-4">
+                {!editingScope ? (
+                  <Input label="Código" required maxLength={100} value={scopeForm.code} onChange={(event) => setScopeForm((current) => ({ ...current, code: event.target.value }))} />
+                ) : null}
                 <Input label="Nombre" required maxLength={160} value={scopeForm.name} onChange={(event) => setScopeForm((current) => ({ ...current, name: event.target.value }))} />
                 <Select label="Tipo de ámbito" options={[
                   { value: "DEPARTMENT", label: "Departamento" },
                   { value: "TEAM", label: "Equipo" },
                   { value: "PLANT", label: "Planta" },
                 ]} value={scopeForm.kind} onChange={(event) => setScopeForm((current) => ({ ...current, kind: event.target.value as ScopeForm["kind"] }))} />
-                <Select label="Ámbito padre" options={view.parentScopeOptions} value={scopeForm.parentId} onChange={(event) => setScopeForm((current) => ({ ...current, parentId: event.target.value }))} placeholder="Selecciona un ámbito padre" />
-                {scopes.length === 0 ? <p className="text-sm text-surface-subtle">El ámbito global raíz será el padre del primer ámbito operativo.</p> : null}
+                {!editingScope ? (
+                  <>
+                    <Select label="Ámbito padre" options={view.parentScopeOptions} value={scopeForm.parentId} onChange={(event) => setScopeForm((current) => ({ ...current, parentId: event.target.value }))} placeholder="Selecciona un ámbito padre" />
+                    {scopes.length === 0 ? <p className="text-sm text-surface-subtle">El ámbito global raíz será el padre del primer ámbito operativo.</p> : null}
+                  </>
+                ) : null}
                 {scopeFormError ? <p role="alert" className="text-sm text-error">{scopeFormError}</p> : null}
                 <div className="flex justify-end gap-2">
-                  <Button type="button" variant="ghost" onClick={() => setScopeFormOpen(false)} disabled={saving}>Cancelar</Button>
-                  <Button type="submit" loading={saving} disabled={saving}>Crear ámbito</Button>
+                  <Button type="button" variant="ghost" onClick={() => { setScopeFormOpen(false); setEditingScope(null); }} disabled={saving}>Cancelar</Button>
+                  <Button type="submit" loading={saving} disabled={saving}>{editingScope ? "Guardar cambios" : "Crear ámbito"}</Button>
+                </div>
+              </form>
+            </Modal>
+          ) : null}
+
+          {closingScope && canManageScopes ? (
+            <Modal
+              open
+              title={`Cerrar ámbito ${closingScope.name}`}
+              description="El ámbito quedará inactivo para nuevas operaciones. Indica el motivo del cierre."
+              onClose={() => { if (!saving) setClosingScope(null); }}
+            >
+              <form onSubmit={handleCloseScope} className="space-y-4">
+                <label className="block text-sm font-medium text-surface-foreground">
+                  Motivo de cierre
+                  <textarea
+                    required
+                    rows={3}
+                    value={closeReason}
+                    onChange={(event) => setCloseReason(event.target.value)}
+                    className="mt-1 w-full rounded-control border border-surface-border bg-background p-3 text-sm"
+                  />
+                </label>
+                {closeError ? <p role="alert" className="text-sm text-error">{closeError}</p> : null}
+                <div className="flex justify-end gap-2">
+                  <Button type="button" variant="ghost" onClick={() => setClosingScope(null)} disabled={saving}>Cancelar</Button>
+                  <Button type="submit" variant="danger" loading={saving} disabled={saving}>Confirmar cierre</Button>
                 </div>
               </form>
             </Modal>

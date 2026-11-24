@@ -6,7 +6,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as XLSX from "@e965/xlsx";
 
-const sourcePath = path.join("src", "lib", "cliente-import.ts");
+const sourcePath = path.join("src", "lib", "domain", "cliente-import.ts");
 const source = readFileSync(sourcePath, "utf8");
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: {

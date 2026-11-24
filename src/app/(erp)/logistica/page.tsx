@@ -9,26 +9,27 @@ import {
   type EstadoEventoOrden,
   type EventoOrdenInput,
 } from "@/components/logistica/RegistroEventoOrdenModal";
-import { nuevoMaterial, validarMateriales } from "@/lib/operational-forms";
-import type { MaterialRecibido } from "@/lib/operational-types";
-import { api, downloadPdfFromBackend } from "@/lib/api";
+import { nuevoMaterial, validarMateriales } from "@/lib/domain/operational-forms";
+import type { MaterialRecibido } from "@/lib/types/operational";
+import { api, downloadPdfFromBackend } from "@/lib/api/client";
+import { getApiErrorMessage, getAsyncApiErrorMessage } from "@/lib/api/errors";
 import {
   Cotizacion,
   labelTipoServicio,
-} from "@/lib/cotizacion-types";
+} from "@/lib/types/cotizacion";
 import {
   ESTADO_COLORES,
   ESTADO_LABELS,
   OrdenServicio,
   nextEstadoAction,
-} from "@/lib/logistica-types";
+} from "@/lib/types/logistica";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useDialogA11y } from "@/components/ui/useDialogA11y";
 import { ErrorState } from "@/components/ui/states/ErrorState";
 import { TableState } from "@/components/ui/states/TableState";
-import { useSession } from "@/lib/session";
+import { useSession } from "@/context/session";
 
 function isEstadoEventoOrden(
   estado: string,
@@ -62,6 +63,7 @@ export default function LogisticaPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [cotizacionId, setCotizacionId] = useState("");
+  const [ordenCompraCliente, setOrdenCompraCliente] = useState("");
   const [fechaProgramada, setFechaProgramada] = useState("");
   const [conductorRecoleccionId, setConductorRecoleccionId] = useState("");
   const [observaciones, setObservaciones] = useState("");
@@ -89,7 +91,7 @@ export default function LogisticaPage() {
         ? api.get<Cotizacion[]>("/logistica/cotizaciones-aprobadas")
         : Promise.resolve({ data: [] as Cotizacion[] }),
     ]);
-    if (canRegisterReception) {
+    if (canRegisterReception || canCreateOrder) {
       const conductoresRes = await api.get<Array<{id:number;nombre_completo:string;placa_vehiculo:string|null;activo:boolean}>>("/logistica/conductores");
       setConductores(conductoresRes.data);
     }
@@ -98,13 +100,29 @@ export default function LogisticaPage() {
 
   useEffect(() => {
     let active = true;
-    loadData()
-      .then(({ ordenes: loadedOrders, aprobadas: approvedQuotes }) => {
+    const [ordenesPromise, aprobadasPromise] = [
+      api.get<OrdenServicio[]>("/logistica/ordenes"),
+      canViewApprovedQuotes
+        ? api.get<Cotizacion[]>("/logistica/cotizaciones-aprobadas")
+        : Promise.resolve({ data: [] as Cotizacion[] }),
+    ];
+
+    Promise.all([ordenesPromise, aprobadasPromise])
+      .then(async ([ordenesRes, aprobadasRes]) => {
+        if (!active) return;
+        if (canRegisterReception || canCreateOrder) {
+          try {
+            const conductoresRes = await api.get<Array<{id:number;nombre_completo:string;placa_vehiculo:string|null;activo:boolean}>>("/logistica/conductores");
+            if (active) setConductores(conductoresRes.data);
+          } catch {
+            // ignore conductores non-critical error
+          }
+        }
         if (!active) return;
         setLoadError("");
         setError("");
-        setOrdenes(loadedOrders);
-        setAprobadas(approvedQuotes);
+        setOrdenes(ordenesRes.data);
+        setAprobadas(aprobadasRes.data);
       })
       .catch(() => {
         if (active) setLoadError("No se pudo cargar el tablero de logística.");
@@ -116,7 +134,7 @@ export default function LogisticaPage() {
     return () => {
       active = false;
     };
-  }, [loadData]);
+  }, [canViewApprovedQuotes, canRegisterReception, canCreateOrder]);
 
   useEffect(() => {
     if (!pdfPreview) return;
@@ -147,6 +165,10 @@ export default function LogisticaPage() {
       setError(validation);
       return;
     }
+    if (!editOrder && !ordenCompraCliente.trim()) {
+      setError("La Orden de Compra del cliente es obligatoria.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -174,6 +196,7 @@ export default function LogisticaPage() {
         await api.post("/logistica/ordenes", {
           materiales,
           cotizacion_id: Number(cotizacionId),
+          orden_compra_cliente: ordenCompraCliente.trim(),
           formatos,
           fecha_programada: fechaProgramada,
           conductor_recoleccion_id: conductorRecoleccionId ? Number(conductorRecoleccionId) : undefined,
@@ -183,6 +206,7 @@ export default function LogisticaPage() {
       setEditOrder(null);
       setMateriales([nuevoMaterial()]);
       setCotizacionId("");
+      setOrdenCompraCliente("");
       setFechaProgramada("");
       setConductorRecoleccionId("");
       setObservaciones("");
@@ -203,7 +227,7 @@ export default function LogisticaPage() {
 
   async function handleEstado(orden: OrdenServicio) {
     if (!canChangeState) return;
-    const action = nextEstadoAction(orden.estado);
+    const action = nextEstadoAction(orden.estado, orden.acta_fase);
     if (!action) return;
     if (isEstadoEventoOrden(action.next)) {
       setEventoPendiente({
@@ -218,8 +242,8 @@ export default function LogisticaPage() {
         estado: action.next,
       });
       await refreshData();
-    } catch {
-      setError(`No se pudo actualizar el estado de ${orden.consecutivo}.`);
+    } catch (cause) {
+      setError(getApiErrorMessage(cause));
     }
   }
 
@@ -230,7 +254,7 @@ export default function LogisticaPage() {
     try {
       await api.put(
         `/logistica/ordenes/${eventoPendiente.orden.id}/estado`,
-        { estado: eventoPendiente.estado, evento },
+        { estado: eventoPendiente.estado === "REPROCESO" ? "EN_PLANTA" : eventoPendiente.estado, evento },
       );
       setEventoPendiente(null);
       await refreshData();
@@ -259,8 +283,8 @@ export default function LogisticaPage() {
         url: URL.createObjectURL(data),
         title: `${tipo === "acta" ? orden.acta_consecutivo ?? orden.consecutivo : orden.consecutivo} - ${tipo === "acta" ? "Acta" : "Orden"}`,
       });
-    } catch {
-      setError(`No se pudo previsualizar el documento ${orden.consecutivo}.`);
+    } catch (cause) {
+      setError(await getAsyncApiErrorMessage(cause));
     }
   }
 
@@ -271,8 +295,8 @@ export default function LogisticaPage() {
         `/logistica/ordenes/${orden.id}/pdf?tipo=${tipo}`,
         `${tipo === "acta" ? orden.acta_consecutivo ?? orden.consecutivo : orden.consecutivo}-${tipo === "acta" ? "acta" : "orden"}.pdf`,
       );
-    } catch {
-      setError(`No se pudo generar el documento ${orden.consecutivo}.`);
+    } catch (cause) {
+      setError(await getAsyncApiErrorMessage(cause));
     }
   }
 
@@ -292,6 +316,7 @@ export default function LogisticaPage() {
               setMateriales([nuevoMaterial()]);
               setMetodo("");
               setCotizacionId("");
+              setOrdenCompraCliente("");
               setConductorRecoleccionId("");
               setFechaProgramada("");
               setFormatos("AMBOS");
@@ -348,7 +373,7 @@ export default function LogisticaPage() {
                 />
               ) : (
                 ordenes.map((orden) => {
-                  const action = nextEstadoAction(orden.estado);
+                  const action = nextEstadoAction(orden.estado, orden.acta_fase);
                   return (
                     <tr key={orden.id} className="text-surface-foreground">
                       <td className="px-4 py-3 font-medium">
@@ -444,6 +469,7 @@ export default function LogisticaPage() {
                         ) : (
                           <span className="mt-2 block text-xs text-secondary">—</span>
                         )}
+                        {canChangeState && orden.reproceso_disponible ? <button type="button" onClick={() => setEventoPendiente({ orden, estado: "REPROCESO" })} className="mt-2 rounded-lg border border-warning px-2.5 py-1.5 text-xs font-medium text-surface-foreground">Reabrir para reproceso</button> : null}
                       </td>
                     </tr>
                   );
@@ -568,18 +594,34 @@ export default function LogisticaPage() {
                     <p><span className="font-semibold">Alcance:</span> {[cotizacionSeleccionada.aplica_esterilizacion && "Esterilización", cotizacionSeleccionada.aplica_empaque && "Empaque", cotizacionSeleccionada.aplica_transporte && "Transporte"].filter(Boolean).join(", ") || "No aplica"}</p>
                   </section> : null}
 
-                  <label className="block text-sm">
-                    <span className="mb-1 block font-medium text-surface-foreground">
-                      Fecha programada
-                    </span>
-                    <input
-                      required
-                      type="date"
-                      value={fechaProgramada}
-                      onChange={(e) => setFechaProgramada(e.target.value)}
-                      className="w-full rounded-lg border border-surface-border bg-background px-3 py-2 text-surface-foreground outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/30"
-                    />
-                  </label>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-medium text-surface-foreground">
+                        Orden de Compra del cliente
+                      </span>
+                      <input
+                        required
+                        maxLength={255}
+                        placeholder="Ej. OC-2026-001"
+                        value={ordenCompraCliente}
+                        onChange={(e) => setOrdenCompraCliente(e.target.value)}
+                        className="w-full rounded-lg border border-surface-border bg-background px-3 py-2 text-surface-foreground outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/30"
+                      />
+                    </label>
+
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-medium text-surface-foreground">
+                        Fecha programada
+                      </span>
+                      <input
+                        required
+                        type="date"
+                        value={fechaProgramada}
+                        onChange={(e) => setFechaProgramada(e.target.value)}
+                        className="w-full rounded-lg border border-surface-border bg-background px-3 py-2 text-surface-foreground outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/30"
+                      />
+                    </label>
+                  </div>
 
                   <label className="block text-sm">Conductor de recolección (opcional)
                     <select value={conductorRecoleccionId} onChange={e=>setConductorRecoleccionId(e.target.value)} className="mt-1 w-full rounded-lg border border-surface-border bg-background px-3 py-2">

@@ -3,20 +3,22 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, CheckCircle2, Download, Eye, Plus, Send, X } from "lucide-react";
-import { api, downloadPdfFromBackend } from "@/lib/api";
-import { formatDate } from "@/lib/format";
+import { api, downloadPdfFromBackend } from "@/lib/api/client";
+import { getApiErrorMessage, getAsyncApiErrorMessage } from "@/lib/api/errors";
+import { formatDate } from "@/lib/utils/format";
 import {
   Cotizacion,
   isEditableDraft,
   isInternallyApproved,
+  canRecordAcceptance,
   formatCurrency,
   labelTipoServicio,
-} from "@/lib/cotizacion-types";
+} from "@/lib/types/cotizacion";
 import { CotizacionPDF } from "@/components/pdf/CotizacionPDF";
-import { cotizacionFromPdfSnapshot, formatMetadataFromSnapshot } from "@/lib/pdf-render-data";
-import type { PdfFormatMetadata } from "@/lib/pdf-render-data";
-import { useSession, useQuoteHeaders } from "@/lib/session";
-import { useStoredUser } from "@/lib/stored-user-hook";
+import { cotizacionFromPdfSnapshot, formatMetadataFromSnapshot } from "@/lib/utils/pdf-render-data";
+import type { PdfFormatMetadata } from "@/lib/utils/pdf-render-data";
+import { useSession, useQuoteHeaders } from "@/context/session";
+import { useStoredUser } from "@/hooks/useStoredUser";
 import { SolicitudAnulacionButton } from "@/components/SolicitudAnulacionButton";
 import { TableState } from "@/components/ui/states/TableState";
 import { useDialogA11y } from "@/components/ui/useDialogA11y";
@@ -42,6 +44,7 @@ export default function CotizacionesPage() {
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [approvingId, setApprovingId] = useState<number | null>(null);
   const [emittingId, setEmittingId] = useState<number | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [previewCotizacion, setPreviewCotizacion] = useState<CotizacionPreview | null>(null);
   const previewDialogRef = useDialogA11y({
     open: Boolean(previewCotizacion),
@@ -54,8 +57,8 @@ export default function CotizacionesPage() {
     try {
       const { data } = await api.get<Cotizacion[]>("/cotizaciones", { headers });
       setCotizaciones(data);
-    } catch {
-      setError("No se pudieron cargar las cotizaciones.");
+    } catch (cause) {
+      setError(getApiErrorMessage(cause));
     } finally {
       setLoading(false);
     }
@@ -68,8 +71,8 @@ export default function CotizacionesPage() {
       .then(({ data }) => {
         if (active) setCotizaciones(data);
       })
-      .catch(() => {
-        if (active) setError("No se pudieron cargar las cotizaciones.");
+      .catch((cause: unknown) => {
+        if (active) setError(getApiErrorMessage(cause));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -78,6 +81,23 @@ export default function CotizacionesPage() {
       active = false;
     };
   }, [headers]);
+
+  async function handleExportExcel() {
+    if (!can("cotizaciones.exportar") || exporting) return;
+    setExporting(true);
+    setError("");
+    try {
+      await downloadPdfFromBackend(
+        "/cotizaciones/exportar",
+        "cotizaciones.xlsx",
+        headers,
+      );
+    } catch (cause) {
+      setError(await getAsyncApiErrorMessage(cause));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   async function handleEmitir(cotizacion: Cotizacion) {
     if (!can("cotizaciones.emitir")) return;
@@ -90,8 +110,8 @@ export default function CotizacionesPage() {
       );
       setSuccess(`Cotización ${data.consecutivo} emitida exitosamente.`);
       await loadCotizaciones();
-    } catch {
-      setError(`No se pudo emitir ${cotizacion.consecutivo}.`);
+    } catch (cause) {
+      setError(getApiErrorMessage(cause));
     } finally {
       setEmittingId(null);
     }
@@ -106,8 +126,8 @@ export default function CotizacionesPage() {
         `${cotizacion.consecutivo}.pdf`,
         headers,
       );
-    } catch {
-      setError(`No se pudo descargar el PDF oficial de ${cotizacion.consecutivo}.`);
+    } catch (cause) {
+      setError(await getAsyncApiErrorMessage(cause));
     } finally {
       setDownloadingId(null);
     }
@@ -135,10 +155,13 @@ export default function CotizacionesPage() {
       setPreviewCotizacion({
         source: cotizacion,
         data: previewData,
-        metadata: formatMetadataFromSnapshot(data.formato as Record<string, unknown>),
+        metadata: formatMetadataFromSnapshot(
+          data.formato as Record<string, unknown>,
+          (data.cotizacion as Record<string, unknown> | undefined)?.tipo_servicio as Cotizacion["tipo_servicio"] | undefined,
+        ),
       });
-    } catch {
-      setError(`No se pudo abrir el borrador de ${cotizacion.consecutivo}.`);
+    } catch (cause) {
+      setError(getApiErrorMessage(cause));
     } finally {
       setDownloadingId(null);
     }
@@ -188,13 +211,26 @@ export default function CotizacionesPage() {
               Aprueba y emite documentos oficiales para las órdenes de logística.
             </p>
           </div>
-          {can("cotizaciones.crear") && <Link
-            href="/comercial/cotizaciones/nueva"
-            className="inline-flex items-center gap-2 rounded-control bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-          >
-            <Plus className="h-4 w-4" aria-hidden />
-            Nueva Cotización
-          </Link>}
+          <div className="flex flex-wrap items-center gap-2">
+            {can("cotizaciones.exportar") && (
+              <button
+                type="button"
+                onClick={() => void handleExportExcel()}
+                disabled={exporting || loading}
+                className="inline-flex items-center gap-2 rounded-control border border-surface-border bg-surface px-4 py-2.5 text-sm font-semibold text-surface-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Download className="h-4 w-4" aria-hidden />
+                {exporting ? "Exportando..." : "Exportar Excel"}
+              </button>
+            )}
+            {can("cotizaciones.crear") && <Link
+              href="/comercial/cotizaciones/nueva"
+              className="inline-flex items-center gap-2 rounded-control bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              Nueva Cotización
+            </Link>}
+          </div>
         </div>
 
         {error ? (
@@ -237,7 +273,7 @@ export default function CotizacionesPage() {
                       <td className="px-4 py-3">{formatDate(cotizacion.fecha)}</td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${emitted ? "bg-success-light text-success-foreground" : cotizacion.estado === "APROBADA" ? "bg-success-light text-success-foreground" : "bg-warning-light text-warning-foreground"}`}>
-                          {emitted ? "EMITIDA" : cotizacion.estado}
+                          {cotizacion.estado === "APROBADA" && emitted ? "EMITIDA" : cotizacion.estado}
                         </span>
                       </td>
                       <td className="px-4 py-3">{formatCurrency(cotizacion.total)}</td>
@@ -288,7 +324,7 @@ export default function CotizacionesPage() {
                               {approvingId === cotizacion.id ? "Aprobando..." : "Aprobar"}
                             </button>
                           ) : null}
-                          {can("cotizaciones.aceptar") && cotizacion.fecha_emision && cotizacion.estado === "APROBADA" && <button type="button" onClick={()=>void handleAceptar(cotizacion)} className="rounded-control border border-secondary px-2.5 py-1.5 text-xs font-medium text-secondary">Registrar aceptación</button>}
+                          {can("cotizaciones.aceptar") && canRecordAcceptance(cotizacion) && <button type="button" onClick={()=>void handleAceptar(cotizacion)} className="rounded-control border border-secondary px-2.5 py-1.5 text-xs font-medium text-secondary">Registrar aceptación</button>}
                         </div>
                       </td>
                     </tr>

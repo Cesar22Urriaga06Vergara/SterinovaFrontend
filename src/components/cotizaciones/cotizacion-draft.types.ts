@@ -1,4 +1,4 @@
-import type { CategoriaProducto, TipoItemCatalogo } from "@/lib/producto-types";
+import type { CategoriaProducto, TipoItemCatalogo } from "@/lib/types/producto";
 
 export type DraftItem = {
   key: string; id?: number; producto_id?: number; tipo_item: TipoItemCatalogo;

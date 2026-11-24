@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { api } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { api } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import { formatDateTime } from "@/lib/utils/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -11,8 +12,8 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { ErrorState } from "@/components/ui/states/ErrorState";
 import { TableState } from "@/components/ui/states/TableState";
-import { useSession } from "@/lib/session";
-import type { EventoAuditoria, AccionAuditoria } from "@/lib/auditoria-types";
+import { useSession } from "@/context/session";
+import type { EventoAuditoria, AccionAuditoria } from "@/lib/types/auditoria";
 
 const ACCION_LABELS: Record<AccionAuditoria, string> = {
   crear: "Crear",
@@ -46,10 +47,21 @@ const ACCION_VARIANT: Record<AccionAuditoria, "success" | "warning" | "error" | 
   descargar: "neutral",
 };
 
+type PaginatedAuditoria = {
+  data: EventoAuditoria[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+};
+
 export default function AuditoriaPage() {
   const { can } = useSession();
   const canView = can("auditoria.ver");
   const [eventos, setEventos] = useState<EventoAuditoria[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filtroEntidad, setFiltroEntidad] = useState("");
@@ -60,15 +72,25 @@ export default function AuditoriaPage() {
     setError("");
     try {
       const params = new URLSearchParams();
-      if (filtroEntidad) params.set("entidad", filtroEntidad);
-      const { data } = await api.get<EventoAuditoria[]>("/auditoria", { params });
-      setEventos(data);
-    } catch {
-      setError("No se pudieron cargar los eventos de auditoría.");
+      params.set("page", String(page));
+      params.set("limit", "25");
+      if (filtroEntidad.trim()) params.set("entidad", filtroEntidad.trim());
+      const { data } = await api.get<PaginatedAuditoria | EventoAuditoria[]>("/auditoria", { params });
+      if (Array.isArray(data)) {
+        setEventos(data);
+        setTotal(data.length);
+        setTotalPages(1);
+      } else {
+        setEventos(Array.isArray(data?.data) ? data.data : []);
+        setTotal(Number(data?.total ?? 0));
+        setTotalPages(Math.max(1, Number(data?.totalPages ?? 1)));
+      }
+    } catch (cause) {
+      setError(getApiErrorMessage(cause));
     } finally {
       setLoading(false);
     }
-  }, [filtroEntidad]);
+  }, [filtroEntidad, page]);
 
   useEffect(() => {
     if (canView) {
@@ -113,7 +135,10 @@ export default function AuditoriaPage() {
               <Input
                 label="Filtrar por entidad"
                 value={filtroEntidad}
-                onChange={(e) => setFiltroEntidad(e.target.value)}
+                onChange={(e) => {
+                  setFiltroEntidad(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Ej: cotizaciones, usuarios"
               />
               <Input
@@ -167,6 +192,31 @@ export default function AuditoriaPage() {
                 )}
               </tbody>
             </table>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-surface-border px-4 py-3 text-sm text-surface-subtle">
+              <span>
+                Página {page} de {totalPages} · {total} registros
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={loading || page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Anterior
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={loading || page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Siguiente
+                </Button>
+              </div>
+            </div>
           </div>
         </Card>
       )}

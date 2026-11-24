@@ -1,11 +1,11 @@
-import { LegacyCotizacionPDF } from '@/components/pdf/LegacyCotizacionPDF';
 import { Suspense } from 'react';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import { notFound } from 'next/navigation';
-import { CotizacionPDF } from '@/components/pdf/CotizacionPDF';
-import { cotizacionFromPdfSnapshot, formatMetadataFromSnapshot } from '@/lib/pdf-render-data';
-import { readPdfRenderToken } from '@/lib/pdf-render-token';
+import { CotizacionPdfRenderer } from '@/components/pdf/CotizacionPdfRenderer';
+import { cotizacionFromPdfSnapshot, formatMetadataFromSnapshot } from '@/lib/utils/pdf-render-data';
+import { readPdfRenderToken } from '@/lib/utils/pdf-render-token';
+import type { TipoServicioCotizacion } from '@/lib/types/cotizacion';
 
 export default function RenderCotizacionPage() {
   return <Suspense fallback={<main className="pdf-render-page" />}><RenderCotizacionDocument /></Suspense>;
@@ -28,12 +28,15 @@ async function RenderCotizacionDocument() {
 
   const snapshot = decodeSnapshot(token, secret);
   const formato = snapshot.formato as Record<string, unknown>;
-  const Renderer=snapshot.schema_version===2?CotizacionPDF:LegacyCotizacionPDF;
   return (
     <main className="pdf-print-root pdf-render-page">
-      <Renderer
+      <CotizacionPdfRenderer
+        schemaVersion={snapshot.schema_version as number | undefined}
         data={cotizacionFromPdfSnapshot(snapshot)}
-        metadata={formatMetadataFromSnapshot(formato)}
+        metadata={formatMetadataFromSnapshot(
+          formato,
+          (snapshot.cotizacion as Record<string, unknown> | undefined)?.tipo_servicio as TipoServicioCotizacion | undefined,
+        )}
       />
     </main>
   );

@@ -4,24 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Download, LoaderCircle } from "lucide-react";
-import { api, downloadPdfFromBackend } from "@/lib/api";
-import type { CertificadoEsterilizacion } from "@/lib/calidad-types";
+import { Modal } from "@/components/ui/Modal";
+import { api, downloadPdfFromBackend } from "@/lib/api/client";
+import { getApiErrorMessage, getAsyncApiErrorMessage } from "@/lib/api/errors";
+import type { CertificadoEsterilizacion } from "@/lib/types/calidad";
 import { CertificadoPDF } from "@/components/pdf/CertificadoPDF";
-import { useSession } from "@/lib/session";
-
-function errorMessage(error: unknown) {
-  if (typeof error === "object" && error && "response" in error) {
-    const response = (error as { response?: { data?: { message?: unknown } } })
-      .response;
-    if (typeof response?.data?.message === "string")
-      return response.data.message;
-  }
-  return "No se pudo cargar el certificado.";
-}
+import { useSession } from "@/context/session";
 
 export default function CertificadoDescargaPage() {
   const { can } = useSession();
   const canDownload = can("certificados.descargar");
+  const canCancel = can("certificados.anular");
   const params = useParams<{ id: string }>();
   const certificateId = Number(params.id);
   const pdfRef = useRef<HTMLDivElement>(null);
@@ -30,6 +23,11 @@ export default function CertificadoDescargaPage() {
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelPassword, setCancelPassword] = useState("");
+  const [cancelError, setCancelError] = useState("");
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -43,7 +41,7 @@ export default function CertificadoDescargaPage() {
         if (active) setCertificate(data);
       })
       .catch((cause: unknown) => {
-        if (active) setError(errorMessage(cause));
+        if (active) setError(getApiErrorMessage(cause));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -63,13 +61,30 @@ export default function CertificadoDescargaPage() {
         `CERTIFICADO-ESTERILIZACION-${certificate.consecutivo}.pdf`,
       );
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "No se pudo descargar el PDF oficial.",
-      );
+      setError(await getAsyncApiErrorMessage(cause));
     } finally {
       setDownloading(false);
+    }
+  }
+
+  async function cancelCertificate(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!certificate || !canCancel || cancelling || !cancelReason.trim() || !cancelPassword) return;
+    setCancelling(true);
+    setCancelError("");
+    try {
+      const { data } = await api.patch<CertificadoEsterilizacion>(`/certificados/${certificate.id}/anular`, {
+        motivo: cancelReason.trim(),
+        password: cancelPassword,
+      });
+      setCertificate(data);
+      setCancelOpen(false);
+      setCancelPassword("");
+      setCancelReason("");
+    } catch (cause) {
+      setCancelError(getApiErrorMessage(cause));
+    } finally {
+      setCancelling(false);
     }
   }
 
@@ -89,7 +104,10 @@ export default function CertificadoDescargaPage() {
           <p className="mt-1 text-sm text-slate-600">
             Documento oficial de esterilización · R-AQ-09 · Versión 05
           </p>
+          {certificate ? <p className="mt-2 text-sm font-semibold">Estado: {certificate.estado}{certificate.estado === "Anulado" && certificate.motivo_anulacion ? ` · ${certificate.motivo_anulacion}` : ""}</p> : null}
         </div>
+        <div className="flex flex-wrap gap-2">
+        {canCancel && certificate?.estado === "Aprobado" ? <button type="button" onClick={() => { setCancelError(""); setCancelOpen(true); }} className="rounded-control border border-error px-4 py-2 text-sm font-semibold text-error-foreground">Anular certificado</button> : null}
         {canDownload ? <button
           type="button"
           onClick={() => void downloadPdf()}
@@ -103,6 +121,7 @@ export default function CertificadoDescargaPage() {
           )}
           {downloading ? "Descargando PDF..." : "Descargar PDF Oficial"}
         </button> : null}
+        </div>
       </div>
 
       {error ? (
@@ -135,6 +154,25 @@ export default function CertificadoDescargaPage() {
           </div>
         </>
       ) : null}
+      <Modal open={cancelOpen} title="Anular certificado" description="Registre el motivo y confirme con su contraseña. La anulación quedará auditada." onClose={() => { if (!cancelling) setCancelOpen(false); }}>
+        <form onSubmit={(event) => void cancelCertificate(event)} className="space-y-4">
+          <label className="block text-sm font-medium">Motivo
+            <textarea required maxLength={2000} value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} className="mt-1 w-full rounded-control border border-surface-border p-3" rows={3} />
+          </label>
+          <label className="block text-sm font-medium">Contraseña actual
+            <input required type="password" autoComplete="current-password" value={cancelPassword} onChange={(event) => setCancelPassword(event.target.value)} className="mt-1 w-full rounded-control border border-surface-border p-3" />
+          </label>
+          {cancelError ? (
+            <p role="alert" className="rounded-control border border-error/30 bg-error-light px-3 py-2 text-sm font-medium text-error-foreground">
+              {cancelError}
+            </p>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setCancelOpen(false)} disabled={cancelling} className="rounded-control px-3 py-2 text-sm">Cancelar</button>
+            <button type="submit" disabled={cancelling || !cancelReason.trim() || !cancelPassword} className="rounded-control bg-error px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">{cancelling ? "Anulando..." : "Confirmar anulación"}</button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

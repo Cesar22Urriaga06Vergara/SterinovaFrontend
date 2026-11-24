@@ -1,6 +1,6 @@
 "use client";
-import type { CicloCalidad } from "@/lib/calidad-types";
-import { PARAMETER_LABELS } from "@/lib/operational-types";
+import type { CicloCalidad } from "@/lib/types/calidad";
+import { PARAMETER_LABELS } from "@/lib/types/operational";
 
 export type SeleccionesCalidad = Record<
   string,

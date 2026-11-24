@@ -2,16 +2,17 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
-import { api } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { api } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import { formatDateTime } from "@/lib/utils/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { ErrorState } from "@/components/ui/states/ErrorState";
 import { TableState } from "@/components/ui/states/TableState";
-import { useSession } from "@/lib/session";
-import type { TasaFiscalVersion, PublicarTasaDto } from "@/lib/tasas-fiscales-types";
+import { useSession } from "@/context/session";
+import type { TasaFiscalVersion, PublicarTasaDto } from "@/lib/types/tasas-fiscales";
 
 export default function TasasFiscalesPage() {
   const { can } = useSession();
@@ -32,8 +33,8 @@ export default function TasasFiscalesPage() {
     try {
       const { data } = await api.get<TasaFiscalVersion[]>("/tasas-fiscales/iva");
       setTasas(data);
-    } catch {
-      setError("No se pudieron cargar las tasas fiscales.");
+    } catch (cause) {
+      setError(getApiErrorMessage(cause));
     } finally {
       setLoading(false);
     }
@@ -47,13 +48,19 @@ export default function TasasFiscalesPage() {
   async function handlePublish(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError("");
-    if (!tasa || !vigenteDesde || !motivo) {
+    if (!tasa.trim() || !vigenteDesde || !motivo.trim()) {
       setFormError("Todos los campos son obligatorios.");
       return;
     }
     setSaving(true);
     try {
-      const dto: PublicarTasaDto = { tasa, vigente_desde: vigenteDesde, motivo };
+      const dto: PublicarTasaDto = {
+        tasa: tasa.trim(),
+        vigente_desde: vigenteDesde.includes("T")
+          ? vigenteDesde
+          : `${vigenteDesde}T00:00:00-05:00`,
+        motivo: motivo.trim(),
+      };
       await api.post<TasaFiscalVersion>("/tasas-fiscales/iva", dto);
       setFormOpen(false);
       setTasa("");
@@ -61,9 +68,7 @@ export default function TasasFiscalesPage() {
       setMotivo("");
       await loadData();
     } catch (cause) {
-      const message =
-        cause instanceof Error ? cause.message : "No se pudo publicar la tasa.";
-      setFormError(message);
+      setFormError(getApiErrorMessage(cause));
     } finally {
       setSaving(false);
     }
@@ -146,21 +151,21 @@ export default function TasasFiscalesPage() {
                     value={tasa}
                     onChange={(e) => setTasa(e.target.value)}
                     placeholder="0.190000"
-                    error={formError && "tasa" ? "Valor inválido" : undefined}
+                    error={formError && !tasa.trim() ? "Requerido" : undefined}
                   />
                   <Input
                     label="Vigente desde (fecha)"
                     type="date"
                     value={vigenteDesde}
                     onChange={(e) => setVigenteDesde(e.target.value)}
-                    error={formError && "vigente" ? "Fecha inválida" : undefined}
+                    error={formError && !vigenteDesde ? "Requerido" : undefined}
                   />
                   <Input
                     label="Motivo"
                     value={motivo}
                     onChange={(e) => setMotivo(e.target.value)}
                     placeholder="Motivo de la nueva versión"
-                    error={formError && "motivo" ? "Motivo requerido" : undefined}
+                    error={formError && !motivo.trim() ? "Requerido" : undefined}
                   />
                   <button
                     type="submit"

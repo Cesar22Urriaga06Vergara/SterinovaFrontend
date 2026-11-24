@@ -9,9 +9,7 @@ import ts from "typescript";
 const sourcePath = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
-  "src",
-  "lib",
-  "stored-user.ts",
+  "src", "lib", "utils", "stored-user.ts",
 );
 const source = readFileSync(sourcePath, "utf8");
 const { outputText } = ts.transpileModule(source, {

@@ -3,16 +3,16 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { Plus } from "lucide-react";
-import { api } from "@/lib/api";
-import { useSession } from "@/lib/session";
-import { ResetAccessDialog, UserFormDialog } from "./UserDialogs";
-import { UsersTable } from "./UsersTable";
-import { UserRolesDialog, type RoleAssignment, type Role, type Scope } from "./UserRolesDialog";
+import { api } from "@/lib/api/client";
+import { useSession } from "@/context/session";
+import { ResetAccessDialog, UserFormDialog } from "./_components/UserDialogs";
+import { UsersTable } from "./_components/UsersTable";
+import { UserRolesDialog, type RoleAssignment, type Role, type Scope } from "./_components/UserRolesDialog";
 import { blankUserForm, type UserForm, type UserRecord, userFullName } from "./types";
 import {
   type UserFormErrors,
   validateUserForm,
-} from "@/lib/user-validation";
+} from "@/lib/domain/user-validation";
 
 function errorMessage(error: unknown, fallback: string): string {
   if (axios.isAxiosError(error)) {

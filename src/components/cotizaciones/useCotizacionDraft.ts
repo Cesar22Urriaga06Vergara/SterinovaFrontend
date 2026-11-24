@@ -3,15 +3,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
-import { api } from "@/lib/api";
-import { ivaLabel, quoteAmounts, type IvaVersion } from "@/lib/iva";
-import { getApiErrorMessage } from "@/lib/api-errors";
+import { api } from "@/lib/api/client";
+import { ivaLabel, quoteAmounts, type IvaVersion } from "@/lib/domain/iva";
+import { getApiErrorMessage } from "@/lib/api/errors";
 import { notifyToast } from "@/components/ui/states/toast-events";
-import type { Cliente } from "@/lib/cliente-types";
-import { useSession, useQuoteHeaders } from "@/lib/session";
-import { useStoredUser } from "@/lib/stored-user-hook";
-import { Cotizacion, isEditableDraft, type TipoServicioCotizacion } from "@/lib/cotizacion-types";
-import type { ProductoCatalogo } from "@/lib/producto-types";
+import type { Cliente } from "@/lib/types/cliente";
+import { useSession, useQuoteHeaders } from "@/context/session";
+import { useStoredUser } from "@/hooks/useStoredUser";
+import { Cotizacion, isEditableDraft, type TipoServicioCotizacion } from "@/lib/types/cotizacion";
+import type { ProductoCatalogo } from "@/lib/types/producto";
 import { CommercialConditionField, CommercialConditions, createEmptyItem, DraftItem, emptyCommercialConditions } from "./cotizacion-draft.types";
 import { appendDraftItem, calculateDraftItems, createCatalogDraftItem } from "./cotizacion-draft.logic";
 
@@ -82,7 +82,7 @@ export function useCotizacionDraft(quoteId?: string) {
     let active = true;
     const timer = window.setTimeout(async () => {
       setCatalogLoading(true); setCatalogError("");
-      const params = new URLSearchParams({ tipo_servicio: tipoServicio, q: query });
+      const params = new URLSearchParams({ tipo_servicio: tipoServicio, q: query, ...(tipoServicio === "INSUMOS" ? { tipo_item: "PRODUCTO" } : {}) });
       try { const action = quoteId ? "editar" : "crear"; const { data } = await api.get<ProductoCatalogo[]>(`/productos/buscar/${action}?${params.toString()}`, { headers }); if (active) setCatalogResults(data); }
       catch (e) { if (active) { setCatalogResults([]); setCatalogError(getApiErrorMessage(e)); } }
       finally { if (active) setCatalogLoading(false); }

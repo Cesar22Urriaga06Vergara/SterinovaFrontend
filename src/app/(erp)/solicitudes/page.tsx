@@ -10,15 +10,15 @@ import { LoadingState } from "@/components/ui/states/LoadingState";
 import {
   obtenerPendientes,
   resolverSolicitud,
-} from "@/lib/solicitud-anulacion-api";
+} from "@/lib/api/solicitud-anulacion";
 import {
   puedeResolverSolicitud,
   type DecisionSolicitud,
   type SolicitudAnulacion,
-} from "@/lib/solicitud-anulacion-types";
-import { getApiErrorMessage } from "@/lib/api-errors";
-import { formatDateTime } from "@/lib/format";
-import { useQuoteHeaders, useSession } from "@/lib/session";
+} from "@/lib/types/solicitud-anulacion";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import { formatDateTime } from "@/lib/utils/format";
+import { useQuoteHeaders, useSession } from "@/context/session";
 
 export default function SolicitudesPage() {
   const { can, current_scope } = useSession();

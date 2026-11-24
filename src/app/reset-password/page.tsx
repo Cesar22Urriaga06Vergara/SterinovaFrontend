@@ -2,8 +2,8 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { API_BASE_URL } from "@/lib/api";
-import { getApiErrorMessage } from "@/lib/api-errors";
+import { API_BASE_URL } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/api/errors";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { BrandLogo } from "@/components/BrandLogo";

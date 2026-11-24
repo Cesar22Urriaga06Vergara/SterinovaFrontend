@@ -2,9 +2,10 @@
 
 import { Header } from "@/components/Header";
 import { Sidebar } from "@/components/Sidebar";
-import { canAccessPath, getHomePath } from "@/lib/navigation";
-import { SessionProvider, useSession } from "@/lib/session";
-import { useStoredUser } from "@/lib/stored-user-hook";
+import { canAccessPath, getHomePath } from "@/lib/utils/navigation";
+import { SessionProvider, useSession } from "@/context/session";
+import ErpLoading from "./loading";
+import { useStoredUser } from "@/hooks/useStoredUser";
 import { Menu } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -38,8 +39,8 @@ function getServerHydrationSnapshot() {
 
 export default function ErpLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<LayoutLoading />}>
-      <SessionProvider>
+    <Suspense fallback={<ErpLoading />}>
+      <SessionProvider loadingFallback={<ErpLoading />}>
         <AuthorizedErpLayout>{children}</AuthorizedErpLayout>
       </SessionProvider>
     </Suspense>
@@ -115,7 +116,7 @@ function AuthorizedErpLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      {ready && !canRenderRoute ? <LayoutLoading /> : null}
+      {!canRenderRoute ? <ErpLoading /> : null}
       <div
         hidden={!canRenderRoute}
         aria-hidden={!canRenderRoute}
@@ -162,10 +163,3 @@ function AuthorizedErpLayout({ children }: { children: React.ReactNode }) {
   );
 }
 
-function LayoutLoading() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background text-secondary">
-      Cargando...
-    </div>
-  );
-}

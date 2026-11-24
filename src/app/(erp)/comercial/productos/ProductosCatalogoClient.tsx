@@ -1,15 +1,15 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { Pencil, Plus, ShieldCheck, ShieldOff } from "lucide-react";
-import { api } from "@/lib/api";
-import { getApiErrorMessage } from "@/lib/api-errors";
-import { useQuoteHeaders, useSession } from "@/lib/session";
-import type { ProductoCatalogo, TipoItemCatalogo } from "@/lib/producto-types";
+import { api } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import { useQuoteHeaders, useSession } from "@/context/session";
+import type { CategoriaProducto, ProductoCatalogo, TipoItemCatalogo } from "@/lib/types/producto";
 import {
   TIPOS_SERVICIO,
   type TipoServicioCotizacion,
-} from "@/lib/cotizacion-types";
+} from "@/lib/types/cotizacion";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import {
@@ -33,12 +33,25 @@ type ProductoForm = {
   tipo_servicio: TipoServicioCotizacion;
   tipo_item: TipoItemCatalogo;
   descripcion: string;
+  categoria: CategoriaProducto | "";
+  codigo: string;
+  referencia: string;
+  metodo: string;
+  presentacion: string;
+  marca: string;
 };
+
+const CATEGORIAS: { value: CategoriaProducto | ""; label: string }[] = [
+  { value: "", label: "Selecciona una categoría" },
+  { value: "EMPAQUES", label: "Empaques" }, { value: "MONITOREO", label: "Monitoreo" },
+  { value: "EQUIPOS", label: "Equipos" }, { value: "GENERAL", label: "General" },
+];
 
 const emptyForm = (): ProductoForm => ({
   tipo_servicio: "INDUSTRIAL_ETO",
   tipo_item: "PRODUCTO",
   descripcion: "",
+  categoria: "", codigo: "", referencia: "", metodo: "", presentacion: "", marca: "",
 });
 
 export default function ProductosCatalogoClient() {
@@ -57,17 +70,22 @@ export default function ProductosCatalogoClient() {
       ? hasActiveCatalogScope && available_scopes.some((scope) => scope.id === current_scope.id)
       : hasActiveCatalogScope;
   const [products, setProducts] = useState<ProductoCatalogo[]>([]);
+  const [segment, setSegment] = useState<TipoItemCatalogo | "">("");
   const [form, setForm] = useState<ProductoForm>(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [error, setError] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [importMessage, setImportMessage] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
+  const tableColumnCount = segment === "SERVICIO" ? 6 : 11;
 
   useEffect(() => {
     if (sessionLoading) return;
     if (!allowed || !scopeContextReady) {
-      setLoading(false);
       return;
     }
     let active = true;
@@ -75,7 +93,8 @@ export default function ProductosCatalogoClient() {
       setLoading(true);
       setError("");
       try {
-        const { data } = await api.get<ProductoCatalogo[]>("/productos", { headers });
+        const params = segment ? `?tipo_item=${segment}` : "";
+        const { data } = await api.get<ProductoCatalogo[]>(`/productos${params}`, { headers });
         if (active) setProducts(data);
       } catch (cause) {
         if (active) setError(getApiErrorMessage(cause));
@@ -87,7 +106,7 @@ export default function ProductosCatalogoClient() {
     return () => {
       active = false;
     };
-  }, [allowed, headers, scopeContextReady, sessionLoading]);
+  }, [allowed, headers, scopeContextReady, sessionLoading, segment]);
 
   function updateForm<K extends keyof ProductoForm>(
     field: K,
@@ -103,10 +122,14 @@ export default function ProductosCatalogoClient() {
   }
 
   function editProduct(product: ProductoCatalogo) {
+    setSegment(product.tipo_item);
     setForm({
       tipo_servicio: product.tipo_servicio,
       tipo_item: product.tipo_item,
       descripcion: product.descripcion,
+      categoria: product.categoria ?? "", codigo: product.codigo ?? "",
+      referencia: product.referencia ?? "", metodo: product.metodo ?? "",
+      presentacion: product.presentacion ?? "", marca: product.marca ?? "",
     });
     setEditingId(product.id);
     setFormOpen(true);
@@ -117,7 +140,7 @@ export default function ProductosCatalogoClient() {
     if (!allowed || saving) return;
     setSaving(true);
     setError("");
-    const payload = { tipo_servicio: form.tipo_servicio, tipo_item: form.tipo_item, descripcion: form.descripcion.trim() };
+    const payload = { tipo_servicio: form.tipo_servicio, tipo_item: form.tipo_item, descripcion: form.descripcion.trim(), ...(form.tipo_item === "PRODUCTO" ? { ...(form.tipo_servicio === "INSUMOS" && form.categoria ? { categoria: form.categoria } : {}), codigo: form.codigo, referencia: form.referencia, metodo: form.metodo, presentacion: form.presentacion, marca: form.marca } : { metodo: form.metodo }) };
     try {
       if (editingId) {
         const { data } = await api.put<ProductoCatalogo>(
@@ -125,16 +148,14 @@ export default function ProductosCatalogoClient() {
           payload,
           { headers },
         );
-        setProducts((current) =>
-          current.map((product) => (product.id === data.id ? data : product)),
-        );
+        setProducts((current) => current.map((product) => (product.id === data.id ? data : product)).filter((product) => !segment || product.tipo_item === segment));
       } else {
         const { data } = await api.post<ProductoCatalogo>(
           "/productos",
           payload,
           { headers },
         );
-        setProducts((current) => [...current, data]);
+        setProducts((current) => !segment || data.tipo_item === segment ? [...current, data] : current);
       }
       resetForm();
     } catch (cause) {
@@ -142,6 +163,19 @@ export default function ProductosCatalogoClient() {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function importExcel(file?: File) {
+    if (!file) return;
+    setImporting(true); setImportMessage(""); setError("");
+    try {
+      const formData = new FormData(); formData.append("archivo", file);
+      const { data } = await api.post<{ created: number; updated: number; errors: { row: number; message: string }[] }>("/productos/importar-excel", formData, { headers });
+      setImportMessage(`Importación completa: ${data.created} creadas, ${data.updated} actualizadas, ${data.errors.length} errores${data.errors.length ? ` (filas ${data.errors.map((item) => item.row).join(", ")})` : ""}.`);
+      const params = segment ? `?tipo_item=${segment}` : "";
+      const refreshed = await api.get<ProductoCatalogo[]>(`/productos${params}`, { headers }); setProducts(refreshed.data);
+    } catch (cause) { setError(getApiErrorMessage(cause)); }
+    finally { setImporting(false); if (fileInput.current) fileInput.current.value = ""; }
   }
 
   async function toggleActive(product: ProductoCatalogo) {
@@ -179,10 +213,16 @@ export default function ProductosCatalogoClient() {
   return (
     <section className="mx-auto w-full max-w-6xl space-y-6">
       <PageHeader
-        title="Catálogo de productos y servicios"
-        description="Productos y servicios reutilizables. Los precios se definen en cada cotización."
-        actions={<Button onClick={() => { setForm(emptyForm()); setEditingId(null); setError(""); setFormOpen(true); }}><Plus className="h-4 w-4" aria-hidden />Nueva referencia</Button>}
+        title={segment === "PRODUCTO" ? "Productos e insumos" : segment === "SERVICIO" ? "Servicios" : "Catálogo comercial"}
+        description="Gestiona referencias reutilizables. Los precios se definen en cada cotización."
+        actions={<div className="flex flex-wrap gap-2">{segment !== "SERVICIO" ? <><input ref={fileInput} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={(event) => void importExcel(event.target.files?.[0])} /><Button variant="ghost" disabled={importing} onClick={() => fileInput.current?.click()}>{importing ? "Importando insumos…" : "Importar Excel"}</Button></> : null}<Button onClick={() => { const next = emptyForm(); if (segment) next.tipo_item = segment; setForm(next); setEditingId(null); setError(""); setFormOpen(true); }}><Plus className="h-4 w-4" aria-hidden />Nuevo {segment === "SERVICIO" ? "servicio" : segment === "PRODUCTO" ? "producto o insumo" : "ítem"}</Button></div>}
       />
+
+      <div role="tablist" aria-label="Segmento del catálogo" className="flex flex-wrap gap-2">
+        {[{ value: "", label: "Vista general" }, { value: "PRODUCTO", label: "Productos e Insumos" }, { value: "SERVICIO", label: "Servicios" }].map((option) => <Button key={option.value || "all"} type="button" variant={segment === option.value ? "primary" : "ghost"} role="tab" aria-selected={segment === option.value} onClick={() => { setSegment(option.value as TipoItemCatalogo | ""); setCategoryFilter(""); }}>{option.label}</Button>)}
+      </div>
+
+      {importMessage ? <p role="status" className="rounded-card border border-success/30 bg-success-light px-4 py-3 text-sm">{importMessage}</p> : null}
 
       {error ? (
         <p
@@ -206,6 +246,7 @@ export default function ProductosCatalogoClient() {
               setForm((current) => ({
                 ...current,
                 tipo_servicio,
+                ...(tipo_servicio === "INSUMOS" ? {} : { categoria: "" }),
               }));
             }}
           />
@@ -214,7 +255,10 @@ export default function ProductosCatalogoClient() {
             required
             options={OPCIONES_TIPO_ITEM}
             value={form.tipo_item}
-            onChange={(event) => updateForm("tipo_item", event.target.value as TipoItemCatalogo)}
+            onChange={(event) => {
+              const tipo_item = event.target.value as TipoItemCatalogo;
+              setForm((current) => ({ ...current, tipo_item, ...(tipo_item === "SERVICIO" ? { categoria: "", codigo: "", referencia: "", presentacion: "", marca: "" } : {}) }));
+            }}
           />
           <Input
             label="Descripción"
@@ -223,6 +267,14 @@ export default function ProductosCatalogoClient() {
             value={form.descripcion}
             onChange={(event) => updateForm("descripcion", event.target.value)}
           />
+          {form.tipo_item === "PRODUCTO" ? <>
+            {form.tipo_servicio === "INSUMOS" ? <Select label="Categoría" options={CATEGORIAS} value={form.categoria} onChange={(event) => updateForm("categoria", event.target.value as ProductoForm["categoria"])} /> : null}
+            <Input label="Código" maxLength={80} value={form.codigo} onChange={(event) => updateForm("codigo", event.target.value)} />
+            <Input label="Referencia" maxLength={160} value={form.referencia} onChange={(event) => updateForm("referencia", event.target.value)} />
+            <Input label="Presentación" maxLength={160} value={form.presentacion} onChange={(event) => updateForm("presentacion", event.target.value)} />
+            <Input label="Marca" maxLength={120} value={form.marca} onChange={(event) => updateForm("marca", event.target.value)} />
+          </> : null}
+          <Input label="Método" maxLength={120} value={form.metodo} onChange={(event) => updateForm("metodo", event.target.value)} />
           <div className="flex flex-wrap justify-end gap-2 md:col-span-2">
               <Button type="button" variant="ghost" onClick={resetForm} disabled={saving}>
                 Cancelar
@@ -245,10 +297,11 @@ export default function ProductosCatalogoClient() {
           <div>
             <CardTitle>Referencias del catálogo</CardTitle>
             <CardDescription>
-              {products.length} referencias · Las desactivadas se conservan en borradores históricos.
+            {products.length} {segment === "SERVICIO" ? "servicios" : segment === "PRODUCTO" ? "productos e insumos" : "ítems"} · Las desactivadas se conservan en borradores históricos.
             </CardDescription>
           </div>
         </CardHeader>
+        {segment !== "SERVICIO" ? <div className="px-4 pb-3"><Select label="Filtrar por categoría" options={CATEGORIAS} value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} /></div> : null}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-body">
             <thead className="bg-background text-surface-foreground">
@@ -256,6 +309,7 @@ export default function ProductosCatalogoClient() {
                 <th className="px-4 py-3 font-semibold">Tipo de cotización</th>
                 <th className="px-4 py-3 font-semibold">Tipo de ítem</th>
                 <th className="px-4 py-3 font-semibold">Descripción</th>
+                {segment !== "SERVICIO" ? <><th className="px-4 py-3 font-semibold">Categoría</th><th className="px-4 py-3 font-semibold">Código</th><th className="px-4 py-3 font-semibold">Referencia</th><th className="px-4 py-3 font-semibold">Método</th><th className="px-4 py-3 font-semibold">Presentación</th><th className="px-4 py-3 font-semibold">Marca</th></> : <th className="px-4 py-3 font-semibold">Método</th>}
                 <th className="px-4 py-3 font-semibold">Estado</th>
                 <th className="px-4 py-3 text-right font-semibold">Acciones</th>
               </tr>
@@ -263,7 +317,7 @@ export default function ProductosCatalogoClient() {
             <tbody className="divide-y divide-surface-border">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8">
+                  <td colSpan={tableColumnCount} className="px-4 py-8">
                     <span role="status" aria-live="polite" className="sr-only">
                       Cargando catálogo...
                     </span>
@@ -275,15 +329,16 @@ export default function ProductosCatalogoClient() {
                     </div>
                   </td>
                 </tr>
-              ) : products.length === 0 ? (
-                <tr><td colSpan={5} className="px-4 py-10 text-center text-surface-subtle">Aún no hay referencias en el catálogo.</td></tr>
-              ) : products.map((product) => (
+              ) : products.filter((product) => !categoryFilter || product.categoria === categoryFilter).length === 0 ? (
+                <tr><td colSpan={tableColumnCount} className="px-4 py-10 text-center text-surface-subtle">Aún no hay referencias en el catálogo.</td></tr>
+              ) : products.filter((product) => !categoryFilter || product.categoria === categoryFilter).map((product) => (
                 <tr key={product.id} className="hover:bg-background/60">
                   <td className="px-4 py-3">{TIPOS_SERVICIO.find((type) => type.value === product.tipo_servicio)?.label ?? product.tipo_servicio}</td>
                   <td className="px-4 py-3">{product.tipo_item === "PRODUCTO" ? "Producto" : "Servicio"}</td>
                   <td className="px-4 py-3">
                     <span className="block font-medium text-surface-foreground">{product.descripcion}</span>
                   </td>
+                  {segment !== "SERVICIO" ? <><td className="px-4 py-3">{product.categoria ?? "—"}</td><td className="px-4 py-3">{product.codigo ?? "—"}</td><td className="px-4 py-3">{product.referencia ?? "—"}</td><td className="px-4 py-3">{product.metodo ?? "—"}</td><td className="px-4 py-3">{product.presentacion ?? "—"}</td><td className="px-4 py-3">{product.marca ?? "—"}</td></> : <td className="px-4 py-3">{product.metodo ?? "—"}</td>}
                   <td className="px-4 py-3">
                     <Badge variant={product.activo ? "success" : "neutral"}>
                       {product.activo ? "Activo" : "Inactivo"}

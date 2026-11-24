@@ -4,9 +4,9 @@ import { useId, useRef, useState } from "react";
 import { Ban } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { crearSolicitud } from "@/lib/solicitud-anulacion-api";
-import { puedeSolicitarAnulacion } from "@/lib/solicitud-anulacion-types";
-import { useQuoteHeaders, useSession } from "@/lib/session";
+import { crearSolicitud } from "@/lib/api/solicitud-anulacion";
+import { puedeSolicitarAnulacion } from "@/lib/types/solicitud-anulacion";
+import { useQuoteHeaders, useSession } from "@/context/session";
 
 type Props = {
   cotizacion: { id: number; consecutivo: string; estado: string };

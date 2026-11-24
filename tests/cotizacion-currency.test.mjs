@@ -9,9 +9,7 @@ import ts from "typescript";
 const sourcePath = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
-  "src",
-  "lib",
-  "cotizacion-types.ts",
+  "src", "lib", "types", "cotizacion.ts",
 );
 const source = readFileSync(sourcePath, "utf8");
 const { outputText } = ts.transpileModule(source, {

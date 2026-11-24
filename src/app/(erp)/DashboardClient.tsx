@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { ArrowUpRight, BriefcaseBusiness, Factory, Settings, ShieldCheck, Truck } from "lucide-react";
-import { useSession } from "@/lib/session";
-import { getDashboardSections } from "@/lib/dashboard";
+import { useSession } from "@/context/session";
+import { getDashboardSections } from "@/lib/domain/dashboard";
 
 const sectionIcons = {
   comercial: BriefcaseBusiness,

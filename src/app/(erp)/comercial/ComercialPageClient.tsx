@@ -8,11 +8,11 @@ import {
   Package,
   type LucideIcon,
 } from "lucide-react";
-import { useSession } from "@/lib/session";
+import { useSession } from "@/context/session";
 import {
   getComercialAccesses,
   type ComercialAccessId,
-} from "@/lib/dashboard";
+} from "@/lib/domain/dashboard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/states/EmptyState";
 

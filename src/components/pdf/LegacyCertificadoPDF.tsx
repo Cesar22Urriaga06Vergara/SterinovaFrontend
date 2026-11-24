@@ -3,8 +3,8 @@
 import { forwardRef } from "react";
 import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
-import { API_BASE_URL } from "@/lib/api";
-import type { CertificadoEsterilizacion } from "@/lib/calidad-types";
+import { API_BASE_URL } from "@/lib/api/client";
+import type { CertificadoEsterilizacion } from "@/lib/types/calidad";
 
 type Props = {
   data: CertificadoEsterilizacion;

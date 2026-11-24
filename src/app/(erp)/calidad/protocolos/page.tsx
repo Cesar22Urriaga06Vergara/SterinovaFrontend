@@ -1,27 +1,30 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { api } from "@/lib/api";
-import { formatDateTime } from "@/lib/format";
+import { Eye } from "lucide-react";
+import { api } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import { formatDateTime } from "@/lib/utils/format";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { Modal } from "@/components/ui/Modal";
 import { ErrorState } from "@/components/ui/states/ErrorState";
 import { TableState } from "@/components/ui/states/TableState";
-import { useSession } from "@/lib/session";
-import type { ProtocoloVersion } from "@/lib/operational-types";
+import { useSession } from "@/context/session";
+import { PARAMETER_LABELS, type ProtocoloVersion } from "@/lib/types/operational";
 
 type ProtocoloConMeta = ProtocoloVersion & {
   creado_por?: { nombre: string } | null;
   created_at?: string;
+  motivo?: string | null;
 };
 
 export default function ProtocolosPage() {
   const { can } = useSession();
   const canView = can("planta.protocolos.ver");
   const [protocolos, setProtocolos] = useState<ProtocoloConMeta[]>([]);
+  const [selected, setSelected] = useState<ProtocoloConMeta | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -31,8 +34,8 @@ export default function ProtocolosPage() {
     try {
       const { data } = await api.get<ProtocoloConMeta[]>("/planta/protocolos");
       setProtocolos(data);
-    } catch {
-      setError("No se pudieron cargar los protocolos de calidad.");
+    } catch (cause) {
+      setError(getApiErrorMessage(cause));
     } finally {
       setLoading(false);
     }
@@ -95,12 +98,13 @@ export default function ProtocolosPage() {
                         {formatDateTime(protocolo.created_at ?? "")}
                       </td>
                       <td className="px-4 py-3">
-                        <Link
-                          href={`/configuracion/plantillas/versiones/protocolo/${protocolo.id}`}
-                          className="inline-flex items-center gap-1 text-sm text-secondary hover:underline"
+                        <button
+                          type="button"
+                          onClick={() => setSelected(protocolo)}
+                          className="inline-flex items-center gap-1.5 text-sm font-medium text-secondary hover:underline"
                         >
-                          Ver detalles <ArrowRight className="h-3 w-3" aria-hidden />
-                        </Link>
+                          <Eye className="h-4 w-4" aria-hidden /> Ver especificaciones
+                        </button>
                       </td>
                     </tr>
                   ))
@@ -110,6 +114,51 @@ export default function ProtocolosPage() {
           </div>
         </Card>
       )}
+
+      <Modal
+        open={Boolean(selected)}
+        title={
+          selected
+            ? `Protocolo ${metodoLabel(selected.metodo)} · v${selected.version}`
+            : "Especificaciones del protocolo"
+        }
+        description={selected?.motivo ?? undefined}
+        onClose={() => setSelected(null)}
+        size="lg"
+      >
+        {selected ? (
+          <div className="overflow-x-auto">
+            <table className="w-full divide-y divide-surface-border text-left text-sm">
+              <thead className="bg-background text-surface-foreground">
+                <tr>
+                  <th className="px-3 py-2 font-semibold">Parámetro</th>
+                  <th className="px-3 py-2 font-semibold">Unidad</th>
+                  <th className="px-3 py-2 font-semibold">Aplica</th>
+                  <th className="px-3 py-2 font-semibold">Especificaciones permitidas</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-surface-border/60">
+                {(selected.especificaciones_json?.filas ?? []).map((fila) => (
+                  <tr key={fila.parametro}>
+                    <td className="px-3 py-2 font-medium">
+                      {PARAMETER_LABELS[fila.parametro] ?? fila.parametro}
+                    </td>
+                    <td className="px-3 py-2">{fila.unidad || "—"}</td>
+                    <td className="px-3 py-2">
+                      <Badge variant={fila.aplicable ? "success" : "warning"}>
+                        {fila.aplicable ? "Sí" : "No aplica"}
+                      </Badge>
+                    </td>
+                    <td className="px-3 py-2">
+                      {fila.opciones?.length ? fila.opciones.join(" · ") : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </Modal>
     </div>
   );
 }

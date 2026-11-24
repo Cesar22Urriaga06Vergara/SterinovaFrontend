@@ -3,10 +3,10 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { Plus } from "lucide-react";
-import { api } from "@/lib/api";
-import { useSession } from "@/lib/session";
-import { SealsTable, type SealRecord } from "./SealsTable";
-import { UploadSealDialog } from "./UploadSealDialog";
+import { api } from "@/lib/api/client";
+import { useSession } from "@/context/session";
+import { SealsTable, type SealRecord } from "./_components/SealsTable";
+import { UploadSealDialog } from "./_components/UploadSealDialog";
 
 function errorMessage(error: unknown, fallback: string): string {
   if (axios.isAxiosError(error)) {

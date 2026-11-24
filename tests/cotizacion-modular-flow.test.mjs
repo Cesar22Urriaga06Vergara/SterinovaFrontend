@@ -16,7 +16,7 @@ function load(relative) {
 }
 
 test("create and edit clients hydrate and submit cargo and city", () => {
-  const { clienteToForm, clienteFormPayload } = load("src/lib/cliente-form.ts");
+  const { clienteToForm, clienteFormPayload } = load("src/lib/domain/cliente-form.ts");
   const form = clienteToForm({ id: 9, razon_social: "Cliente", nit: "NIT", cargo: "Compras", ciudad: "Bogotá", contacto: "Ana", telefono: "123", email: "a@b.co", direccion: "Calle 1" });
   assert.equal(form.cargo, "Compras");
   assert.equal(form.ciudad, "Bogotá");
@@ -57,12 +57,13 @@ test("customer summary and item editor expose requested modular UI", () => {
   assert.match(form, /CotizacionItemsSection/);
 });
 
-test("catalog captures only its three active fields; quote lines own editable units and decimals", () => {
+test("catalog exposes imported details; quote lines own editable units and decimals", () => {
   const catalog = readFileSync(path.join(root, "src/app/(erp)/comercial/productos/ProductosCatalogoClient.tsx"), "utf8");
   const table = readFileSync(path.join(root, "src/components/cotizaciones/CotizacionItemsTable.tsx"), "utf8");
   const hook = readFileSync(path.join(root, "src/components/cotizaciones/useCotizacionDraft.ts"), "utf8");
-  assert.match(catalog, /const payload = \{ tipo_servicio: form\.tipo_servicio, tipo_item: form\.tipo_item, descripcion: form\.descripcion\.trim\(\) \}/);
-  for (const removed of ["Unidad", "Decimales permitidos en cantidad", "Código / referencia", "Presentación"]) assert.doesNotMatch(catalog, new RegExp(removed));
+  assert.match(catalog, /const payload = \{ tipo_servicio: form\.tipo_servicio, tipo_item: form\.tipo_item, descripcion: form\.descripcion\.trim\(\), \.\.\.\(form\.tipo_item === "PRODUCTO"/);
+  for (const field of ["Categoría", "Código", "Referencia", "Método", "Presentación", "Marca", "Importar Excel", "Productos e Insumos", "Servicios"]) assert.match(catalog, new RegExp(field));
+  for (const removed of ["Unidad", "Decimales permitidos en cantidad"]) assert.doesNotMatch(catalog, new RegExp(removed));
   assert.match(table, /aria-label="Unidad" value=\{item\.unidad\} onChange/);
   assert.match(table, /step=\{10 \*\* -item\.precision_cantidad\}/);
   assert.match(hook, /producto_id: item\.producto_id, unidad: item\.unidad\.trim\(\), precision_cantidad: item\.precision_cantidad/);

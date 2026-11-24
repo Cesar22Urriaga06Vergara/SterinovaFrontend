@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
 
-const source = readFileSync(new URL('../src/lib/iva.ts', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/lib/domain/iva.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } });
 const compiledModule = { exports: {} };
 runInNewContext(outputText, { exports: compiledModule.exports, Intl });

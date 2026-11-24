@@ -1,4 +1,4 @@
-import type { ProductoCatalogo } from "@/lib/producto-types";
+import type { ProductoCatalogo } from "@/lib/types/producto";
 import type { DraftItem } from "./cotizacion-draft.types";
 
 export type ComputedDraftItem = Omit<DraftItem, "cantidad" | "valor_unitario"> & { cantidad: number; valor_unitario: number; valor_total: number };

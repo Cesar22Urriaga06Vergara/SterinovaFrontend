@@ -2,9 +2,10 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/api/errors";
 import { TableState } from "@/components/ui/states/TableState";
-import { useSession } from "@/lib/session";
+import { useSession } from "@/context/session";
 
 type VersionStatus =
   | "BORRADOR"
@@ -259,8 +260,8 @@ export default function PlantillasDocumentalesClient() {
       .then(({ data }) => {
         if (active) setTemplates(data);
       })
-      .catch(() => {
-        if (active) setError("No se pudieron cargar las plantillas.");
+      .catch((cause: unknown) => {
+        if (active) setError(getApiErrorMessage(cause));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -370,8 +371,8 @@ export default function PlantillasDocumentalesClient() {
       setEditing(null);
       setFormOpen(false);
       setEditor(emptyEditor());
-    } catch {
-      setError("No se pudo guardar la plantilla. Verifique sus datos y estado.");
+    } catch (cause) {
+      setError(getApiErrorMessage(cause));
     } finally {
       setSaving(false);
     }
@@ -384,15 +385,15 @@ export default function PlantillasDocumentalesClient() {
         `/formatos-documentales/${format.id}/versiones`,
         {
           fecha_version: today,
-          responsable: latest?.responsable ?? "",
+          responsable: latest?.responsable?.trim() || "Responsable Documental",
         },
       );
       await loadTemplates();
       setEditing({ formatId: format.id, versionId: data.id });
       setFormOpen(true);
       setEditor(toEditor(format, data));
-    } catch {
-      setError("No se pudo crear una nueva versión.");
+    } catch (cause) {
+      setError(getApiErrorMessage(cause));
     }
   }
 
@@ -408,8 +409,8 @@ export default function PlantillasDocumentalesClient() {
         { estado },
       );
       await loadTemplates();
-    } catch {
-      setError(`No se pudo cambiar la versión a ${stateLabel(estado)}.`);
+    } catch (cause) {
+      setError(getApiErrorMessage(cause));
     }
   }
 
@@ -419,8 +420,8 @@ export default function PlantillasDocumentalesClient() {
     try {
       await api.delete(`/formatos-documentales/${format.id}`);
       await loadTemplates();
-    } catch {
-      setError("No se puede eliminar una plantilla vinculada a documentos o clientes.");
+    } catch (cause) {
+      setError(getApiErrorMessage(cause));
     }
   }
 

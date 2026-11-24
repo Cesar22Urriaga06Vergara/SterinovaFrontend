@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
-import { useSession } from "@/lib/session";
+import { useSession } from "@/context/session";
 import { Select } from "@/components/ui/Select";
 
 export function Header() {

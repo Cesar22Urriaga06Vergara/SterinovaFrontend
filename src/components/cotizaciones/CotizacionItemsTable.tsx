@@ -1,8 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
-import { formatCurrency } from "@/lib/cotizacion-types";
-import type { CategoriaProducto } from "@/lib/producto-types";
+import { formatCurrency } from "@/lib/types/cotizacion";
 import type { DraftItem } from "./cotizacion-draft.types";
 import { CotizacionManualItemDialog } from "./CotizacionManualItemDialog";
 type ComputedItem = Omit<DraftItem, "cantidad" | "valor_unitario"> & { cantidad: number; valor_unitario: number; valor_total: number };

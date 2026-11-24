@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { api } from "@/lib/api";
-import type { OrdenServicio } from "@/lib/logistica-types";
-import type { MaterialRecibido } from "@/lib/operational-types";
+import { api } from "@/lib/api/client";
+import type { OrdenServicio } from "@/lib/types/logistica";
+import type { MaterialRecibido } from "@/lib/types/operational";
 import { Modal } from "@/components/ui/Modal";
 
 type Driver = { id:number; nombre_completo:string; placa_vehiculo:string|null; activo:boolean };
@@ -43,7 +43,9 @@ export function ActaServicioFases({ orden: initialOrder, onClose, onSaved }: { o
   const itemFor=(line:MaterialRecibido)=>quote?.items?.find(item=>item.id===line.cotizacion_item_id);
   const subtotal=lines.reduce((sum,line)=>sum+Number(line.cantidad_entregada??0)*Number(itemFor(line)?.valor_unitario??0),0);
   const transport=quote?.aplica_transporte?Number(quote.valor_transporte??0):0;
-  const tax=Number(((subtotal+transport)*Number(quote?.iva_tasa??0.19)).toFixed(2));
+  const ivaRate = Number(quote?.iva_tasa ?? 0.19);
+  const ivaPercentLabel = `${Number((ivaRate * 100).toFixed(2))} %`;
+  const tax=Number(((subtotal+transport)*ivaRate).toFixed(2));
   const money=(value:number)=>new Intl.NumberFormat("es-CO",{style:"currency",currency:"COP",maximumFractionDigits:0}).format(value);
   const titles={1:"Fase 1 · Recepción de producto",2:"Fase 2 · Entrega estéril y V° B°",3:"Fase 3 · Devoluciones y novedades"};
   const driverSelect=(value:string,onChange:(value:string)=>void)=><select required value={value} onChange={e=>onChange(e.target.value)} className={inputClass()}><option value="">Seleccione conductor</option>{drivers.map(d=><option key={d.id} value={d.id}>{d.nombre_completo}{d.placa_vehiculo?` — ${d.placa_vehiculo}`:""}</option>)}</select>;
@@ -61,7 +63,7 @@ export function ActaServicioFases({ orden: initialOrder, onClose, onSaved }: { o
       {(order.acta_fase??1)===2 ? <>
         <div className="grid gap-3 sm:grid-cols-2"><Label title="Fecha y hora de entrega"><input required type="datetime-local" value={deliveryDate} onChange={e=>setDeliveryDate(e.target.value)} className={inputClass()}/></Label><Label title="Conductor / Entregado por Sterinova">{driverSelect(deliveryDriver,setDeliveryDriver)}</Label><Label title="Entregado por (Sterinova)"><input value={deliveredBySterinova} onChange={e=>setDeliveredBySterinova(e.target.value)} className={inputClass()}/></Label><Label title="Recibido por (cliente)"><input required value={receivedBy} onChange={e=>setReceivedBy(e.target.value)} className={inputClass()}/></Label><Label title="Certificado No."><input value={certificate} onChange={e=>setCertificate(e.target.value)} className={inputClass()}/></Label><Label title="Factura No. (opcional)"><input value={invoice} onChange={e=>setInvoice(e.target.value)} className={inputClass()}/></Label><Label title="Observaciones de entrega"><input value={deliveryNotes} onChange={e=>setDeliveryNotes(e.target.value)} className={inputClass()}/></Label></div>
         <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Descripción del Producto</th><th className="p-2">Lote</th><th className="p-2">Cant. Cotizada</th><th className="p-2">Recibida</th><th className="p-2">Cajas Recibidas</th><th className="p-2">Entregada</th><th className="p-2">Cajas Entregadas</th><th className="p-2">V° B°</th><th className="p-2">Valor Unitario</th><th className="p-2">Valor Total</th><th className="p-2">Devolución</th></tr></thead><tbody>{lines.map((m,i)=>{const unit=Number(itemFor(m)?.valor_unitario??0);return <tr key={m.id??i} className="border-t"><td className="p-2">{m.descripcion}</td><td className="p-2">{m.lote??""}</td><td className="p-2">{itemFor(m)?.cantidad??""}</td><td className="p-2">{m.cantidad_recibida??""}</td><td className="p-2">{m.cajas_recibidas??""}</td><td className="p-2"><input type="number" min="0" max={m.cantidad_recibida??undefined} step="0.001" value={m.cantidad_entregada??m.cantidad_recibida??""} onChange={e=>updateLine(i,{cantidad_entregada:Number(e.target.value)})} className="w-24 rounded border p-2"/></td><td className="p-2"><input type="number" min="0" value={m.cajas_entregadas??0} onChange={e=>updateLine(i,{cajas_entregadas:Number(e.target.value)})} className="w-20 rounded border p-2"/></td><td className="p-2"><input aria-label={`Visto bueno ${m.descripcion}`} type="checkbox" checked={Boolean(m.visto_bueno)} onChange={e=>updateLine(i,{visto_bueno:e.target.checked})}/></td><td className="p-2">{itemFor(m)?money(unit):""}</td><td className="p-2">{money(Number(m.cantidad_entregada??m.cantidad_recibida??0)*unit)}</td><td className="p-2"><input aria-label={`Devolución ${m.descripcion}`} type="checkbox" checked={Boolean(m.devolucion_registrada)} onChange={e=>updateLine(i,{devolucion_registrada:e.target.checked})}/></td></tr>})}</tbody></table></div>
-        <div className="flex flex-wrap justify-end gap-5 rounded-lg bg-background p-3 text-sm"><span>Subtotal: <b>{money(subtotal)}</b></span>{quote?.aplica_transporte?<span>Transporte: <b>{money(transport)}</b></span>:null}<span>IVA (19 %): <b>{money(tax)}</b></span><span>Total: <b>{money(subtotal+transport+tax)}</b></span></div>
+        <div className="flex flex-wrap justify-end gap-5 rounded-lg bg-background p-3 text-sm"><span>Subtotal: <b>{money(subtotal)}</b></span>{quote?.aplica_transporte?<span>Transporte: <b>{money(transport)}</b></span>:null}<span>IVA ({ivaPercentLabel}): <b>{money(tax)}</b></span><span>Total: <b>{money(subtotal+transport+tax)}</b></span></div>
       </> : null}
       {(order.acta_fase??1)===3 ? <>
         <div className="space-y-2 rounded-lg bg-background p-3 text-sm">{lines.map((m,i)=>{const received=Number(m.cantidad_recibida??0),delivered=Number(m.cantidad_entregada??0),returned=Math.max(0,received-delivered);return <p key={m.id??i}>{m.descripcion}: recibido {received}, entregado {delivered}, devolución calculada {returned}</p>})}</div>

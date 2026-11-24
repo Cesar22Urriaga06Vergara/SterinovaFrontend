@@ -3,10 +3,12 @@
 import { FormEvent, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { api } from "@/lib/api";
-import type { ProtocoloVersion } from "@/lib/operational-types";
-import type { OrdenServicio } from "@/lib/logistica-types";
-import { MetodoEsterilizacion } from "@/lib/planta-types";
+import { api } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import { useSession } from "@/context/session";
+import type { ProtocoloVersion } from "@/lib/types/operational";
+import type { OrdenServicio } from "@/lib/types/logistica";
+import type { CicloEsterilizacion, MetodoEsterilizacion } from "@/lib/types/planta";
 
 const initialForm = {
   fecha_esterilizacion: "",
@@ -35,6 +37,8 @@ export default function NuevoCicloPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const ordenId = searchParams.get("orden_id");
+  const { can } = useSession();
+  const canViewCycles = can("planta.ciclos.ver");
   const [form, setForm] = useState(initialForm);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -42,6 +46,10 @@ export default function NuevoCicloPage() {
 
   const [protocolos, setProtocolos] = useState<ProtocoloVersion[]>([]);
   const [orden, setOrden] = useState<OrdenServicio | null>(null);
+  const [ciclosRechazadosPendientes, setCiclosRechazadosPendientes] = useState<
+    CicloEsterilizacion[]
+  >([]);
+  const [cicloCorreccionDeId, setCicloCorreccionDeId] = useState("");
   const [cantidadesProcesadas, setCantidadesProcesadas] = useState<
     Record<number, string>
   >({});
@@ -51,12 +59,25 @@ export default function NuevoCicloPage() {
     Promise.all([
       api.get<ProtocoloVersion[]>("/planta/protocolos"),
       api.get<OrdenServicio[]>("/planta/ordenes"),
+      canViewCycles
+        ? api.get<CicloEsterilizacion[]>("/planta/ciclos").catch(() => ({ data: [] as CicloEsterilizacion[] }))
+        : Promise.resolve({ data: [] as CicloEsterilizacion[] }),
     ])
-      .then(([p, o]) => {
+      .then(([p, o, c]) => {
         if (!active) return;
         setProtocolos(p.data);
         const current = o.data.find((v) => v.id === Number(ordenId));
         setOrden(current ?? null);
+        const orderCycles = c.data.filter((item) => item.orden_id === Number(ordenId));
+        const pendingReprocess = orderCycles.filter(
+          (item) =>
+            item.estado === "RECHAZADO" &&
+            !orderCycles.some((next) => next.ciclo_correccion_de_id === item.id),
+        );
+        setCiclosRechazadosPendientes(pendingReprocess);
+        setCicloCorreccionDeId(
+          pendingReprocess.length === 1 ? String(pendingReprocess[0].id) : "",
+        );
         setCantidadesProcesadas(
           Object.fromEntries(
             (current?.materiales ?? [])
@@ -71,18 +92,16 @@ export default function NuevoCicloPage() {
           setForm((f) => ({ ...f, metodo: current.metodo_esterilizacion! }));
         setLoaded(true);
       })
-      .catch(() => {
+      .catch((cause: unknown) => {
         if (active) {
-          setError(
-            "No se pudieron cargar la orden y su protocolo. Recarga la p\u00e1gina.",
-          );
+          setError(getApiErrorMessage(cause));
           setLoaded(true);
         }
       });
     return () => {
       active = false;
     };
-  }, [ordenId]);
+  }, [ordenId, canViewCycles]);
   const protocolo = protocolos.find((p) => p.metodo === form.metodo);
   const activeFields = numberFields.filter(([key]) =>
     form.metodo === "ETO"
@@ -111,6 +130,9 @@ export default function NuevoCicloPage() {
     try {
       await api.post("/planta/ciclos", {
         fecha_esterilizacion: form.fecha_esterilizacion,
+        ...(cicloCorreccionDeId
+          ? { ciclo_correccion_de_id: Number(cicloCorreccionDeId) }
+          : {}),
         materiales_procesados: (orden?.materiales ?? []).map((material) => ({
           material_id: material.id,
           cantidad: Number(cantidadesProcesadas[material.id ?? -1]),
@@ -132,10 +154,8 @@ export default function NuevoCicloPage() {
       });
       setSuccess("Ciclo registrado correctamente.");
       window.setTimeout(() => router.push("/planta?ciclo=registrado"), 700);
-    } catch {
-      setError(
-        "No se pudo registrar el ciclo. Verifica los datos y el estado de la orden.",
-      );
+    } catch (cause) {
+      setError(getApiErrorMessage(cause));
     } finally {
       setSaving(false);
     }
@@ -176,6 +196,32 @@ export default function NuevoCicloPage() {
         onSubmit={handleSubmit}
         className="grid gap-5 rounded-xl bg-surface p-6 shadow-sm ring-1 ring-surface-border sm:grid-cols-2"
       >
+        {ciclosRechazadosPendientes.length > 0 ? (
+          <label
+            htmlFor="ciclo_correccion_de_id"
+            className="space-y-1 text-sm font-medium text-surface-foreground sm:col-span-2"
+          >
+            Ciclo rechazado a corregir (reproceso)
+            <select
+              id="ciclo_correccion_de_id"
+              required={ciclosRechazadosPendientes.length > 1}
+              value={cicloCorreccionDeId}
+              onChange={(event) => setCicloCorreccionDeId(event.target.value)}
+              className="w-full rounded-lg border border-surface-border bg-background px-3 py-2 font-normal outline-none focus:border-secondary"
+            >
+              {ciclosRechazadosPendientes.length > 1 ? (
+                <option value="">Seleccione el ciclo rechazado...</option>
+              ) : null}
+              {ciclosRechazadosPendientes.map((cycle) => (
+                <option key={cycle.id} value={cycle.id}>
+                  Ciclo #{cycle.id} — {cycle.equipo}
+                  {cycle.motivo_rechazo ? ` (${cycle.motivo_rechazo})` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+
         <label
           htmlFor="equipo"
           className="space-y-1 text-sm font-medium text-surface-foreground sm:col-span-2"
@@ -246,40 +292,45 @@ export default function NuevoCicloPage() {
           <legend className="text-sm font-semibold text-surface-foreground">
             Cantidad procesada por material
           </legend>
-          {(orden?.materiales ?? []).map((material) => (
-            <label
-              key={material.id}
-              className="grid gap-1 text-sm font-medium text-surface-foreground sm:grid-cols-[1fr_180px]"
-            >
-              <span>
-                {material.descripcion}
-                <span className="ml-1 font-normal text-slate-500">
-                  (recibido: {material.cantidad})
+          {(orden?.materiales ?? []).map((material) => {
+            const cantidadRecibida = Number(
+              material.cantidad_recibida ?? material.cantidad,
+            );
+            return (
+              <label
+                key={material.id}
+                className="grid gap-1 text-sm font-medium text-surface-foreground sm:grid-cols-[1fr_180px]"
+              >
+                <span>
+                  {material.descripcion}
+                  <span className="ml-1 font-normal text-slate-500">
+                    (recibido: {cantidadRecibida})
+                  </span>
                 </span>
-              </span>
-              <input
-                aria-label={`Cantidad procesada: ${material.descripcion}`}
-                required
-                type="number"
-                min={0}
-                max={material.cantidad}
-                step={1}
-                value={
-                  material.id === undefined
-                    ? ""
-                    : cantidadesProcesadas[material.id] ?? ""
-                }
-                onChange={(event) => {
-                  if (material.id === undefined) return;
-                  setCantidadesProcesadas((current) => ({
-                    ...current,
-                    [material.id!]: event.target.value,
-                  }));
-                }}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 font-normal"
-              />
-            </label>
-          ))}
+                <input
+                  aria-label={`Cantidad procesada: ${material.descripcion}`}
+                  required
+                  type="number"
+                  min={0}
+                  max={cantidadRecibida}
+                  step="0.001"
+                  value={
+                    material.id === undefined
+                      ? ""
+                      : cantidadesProcesadas[material.id] ?? ""
+                  }
+                  onChange={(event) => {
+                    if (material.id === undefined) return;
+                    setCantidadesProcesadas((current) => ({
+                      ...current,
+                      [material.id!]: event.target.value,
+                    }));
+                  }}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-normal"
+                />
+              </label>
+            );
+          })}
         </fieldset>
         {activeFields.map(([key, label]) => (
           <label

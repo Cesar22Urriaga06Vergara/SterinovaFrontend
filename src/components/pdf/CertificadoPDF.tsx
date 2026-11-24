@@ -1,14 +1,14 @@
 "use client";
 import { forwardRef } from "react";
 import Image from "next/image";
-import type { CertificadoEsterilizacion } from "@/lib/calidad-types";
+import type { CertificadoEsterilizacion } from "@/lib/types/calidad";
 import {
   PARAMETER_LABELS,
   type DocumentPerson,
   type InformacionTecnica,
   type MaterialRecibido,
   type TechnicalRow,
-} from "@/lib/operational-types";
+} from "@/lib/types/operational";
 
 type Snapshot = {
   documento?: {

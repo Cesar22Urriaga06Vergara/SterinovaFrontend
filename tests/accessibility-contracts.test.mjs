@@ -58,7 +58,7 @@ test("la hidratación del layout ERP usa una snapshot externa en lugar de setSta
 });
 
 test("las imágenes de los sellos tienen dimensiones explícitas y omiten optimización remota", () => {
-  const sealsTable = read("src/app/(erp)/configuracion/sellos/SealsTable.tsx");
+  const sealsTable = read("src/app/(erp)/configuracion/sellos/_components/SealsTable.tsx");
 
   assert.match(sealsTable, /from "next\/image"/);
   assert.match(sealsTable, /<Image\b/);
@@ -111,7 +111,7 @@ test("las tablas operativas comparten el estado visual de carga y vacío", () =>
     "src/app/(erp)/logistica/page.tsx",
     "src/app/(erp)/calidad/page.tsx",
     "src/app/(erp)/comercial/cotizaciones/CotizacionesClient.tsx",
-    "src/app/(erp)/usuarios/UsersTable.tsx",
+    "src/app/(erp)/usuarios/_components/UsersTable.tsx",
     "src/app/(erp)/configuracion/plantillas/PlantillasDocumentalesClient.tsx",
   ]) {
     const source = read(relativePath);
@@ -143,7 +143,7 @@ test("las vistas comerciales delegan el ámbito al contrato del recurso", () => 
   assert.match(products, /if \(sessionLoading\) return/);
   assert.match(products, /if \(!allowed \|\| !scopeContextReady\)/);
   assert.match(products, /productos\.gestionar/);
-  assert.match(products, /api\.get<ProductoCatalogo\[]>\("\/productos"/);
+  assert.match(products, /api\.get<ProductoCatalogo\[]>\(`\/productos\$\{params\}`/);
   assert.doesNotMatch(quoteForm, /Selecciona un ámbito operativo/);
 });
 
@@ -169,9 +169,9 @@ test("el diálogo expone su semántica y controla el foco por teclado", () => {
 
 test("los diálogos de formulario reutilizan el Modal accesible", () => {
   for (const relativePath of [
-    "src/app/(erp)/configuracion/sellos/UploadSealDialog.tsx",
-    "src/app/(erp)/usuarios/UserDialogs.tsx",
-    "src/app/(erp)/usuarios/UserRolesDialog.tsx",
+    "src/app/(erp)/configuracion/sellos/_components/UploadSealDialog.tsx",
+    "src/app/(erp)/usuarios/_components/UserDialogs.tsx",
+    "src/app/(erp)/usuarios/_components/UserRolesDialog.tsx",
     "src/components/logistica/RegistroEventoOrdenModal.tsx",
   ]) {
     assert.match(read(relativePath), /<Modal\b/);

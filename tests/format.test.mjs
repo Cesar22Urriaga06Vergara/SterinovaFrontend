@@ -5,7 +5,7 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 
-const sourcePath = path.join("src", "lib", "format.ts");
+const sourcePath = path.join("src", "lib", "utils", "format.ts");
 const source = readFileSync(sourcePath, "utf8");
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: {

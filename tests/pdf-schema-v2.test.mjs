@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, existsSync} from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {runInNewContext} from 'node:vm';
@@ -14,7 +14,7 @@ function load(file){
   runInNewContext(code,{exports:compiled.exports,Intl,URL,process:{env:{}},require:(id)=>{
     if(id==='next/image')return {default:(props)=>{const clean={...props};delete clean.unoptimized;return React.createElement('img',clean);}};
     if(id.startsWith('@/'))return load(path.join(root,id.slice(2))+'.ts');
-    if(id.startsWith('.'))return load(path.resolve(path.dirname(file),id)+'.ts');
+    if(id.startsWith('.')){const base=path.resolve(path.dirname(file),id);return load(existsSync(base+'.ts')?base+'.ts':base+'.tsx');}
     return require(id);
   }});
   return compiled.exports;
@@ -64,9 +64,27 @@ test('certificate prints frozen materials, dates and people without ICONTEC/QR/v
   assert.match(html,/<div[^>]*data-stamp-box[^>]*><\/div>/);
   assert.equal((html.match(/data-technical-row=/g)||[]).length,10);
 });
-test('quotation uses its frozen seal and persisted IVA label without a pre-tax note',()=>{
+test('quotation uses versioned document control, canonical total including IVA, frozen seals and no tax note',()=>{
   const {CotizacionPDF}=load(path.join(root,'components/pdf/CotizacionPDF.tsx'));
-  const html=renderToStaticMarkup(React.createElement(CotizacionPDF,{data:{tipo_servicio:'INDUSTRIAL_ETO',fecha:'2026-11-09',consecutivo:'COT-IND-001',iva_tasa:'0.05',subtotal:25000,valor_transporte:15000,iva:1250,total:26250,items:[],sellos:{icontec:{imagen_src:'/internal/pdf-assets/sellos/frozen.jpg'}}}}));
+  const html=renderToStaticMarkup(React.createElement(CotizacionPDF,{metadata:{codigo:'R-CM-07-2',versionLabel:'05',fechaVersion:'20-11-2026',documentControl:{codigo:'R-CM-07-2',versionLabel:'05',fechaVersion:'20-11-2026'},quotePrefix:'COT-CEMFA',formatCode:'SERV_ETO_FARMA',configuration:{detail:{pricing_note:'Precios antes de IVA (19%)'}}},data:{tipo_servicio:'INDUSTRIAL_ETO',fecha:'2026-11-09',fecha_emision:'2026-11-10T12:00:00.000Z',consecutivo:'COT-IND-001',iva_tasa:'0.05',subtotal:25000,valor_transporte:15000,iva:1250,total:26250,firmas:{realizo:{nombre:'Laura Creadora',cargo:'Asesora comercial',celular:'3001112233',correo:'laura@example.com'},aprobo:{nombre:'Carlos Aprobador',cargo:'Gerente',celular:'3009998877',correo:'carlos@example.com'}},items:[],sellos:{icontec:{imagen_src:'/internal/pdf-assets/sellos/frozen.jpg'}}}}));
   assert.match(html,/data-pdf-schema-version="2"/);assert.match(html,/src="\/internal\/pdf-assets\/sellos\/frozen.jpg"/);
-  assert.match(html,/IVA \(5%\)/);assert.ok(html.indexOf("SUBTOTAL") < html.indexOf("TRANSPORTE"));assert.match(html,/10\.000/);assert.match(html,/15\.000/);assert.match(html,/26\.250/);assert.doesNotMatch(html,/Precios antes de IVA|19%|certificaciones-icontec-iqnet.jpeg/);
+  assert.match(html,/R-CM-07-2/);assert.match(html,/VERSIÓN: 05/);assert.match(html,/20-11-2026/);
+  assert.match(html,/COT-CEMFA-001/);assert.match(html,/10\/11\/2026/);assert.match(html,/TOTAL \(IVA INCLUIDO\)/);assert.match(html,/26\.250/);assert.doesNotMatch(html,/IVA \(5%\)|SUBTOTAL|Precios antes de IVA|Adicionar el valor del IVA|19%|certificaciones-icontec-iqnet.jpeg/);
+  assert.match(html,/Laura Creadora/);assert.match(html,/Carlos Aprobador/);assert.doesNotMatch(html,/Juan José Hernández|Ing\. Daniel Riveros/);
+});
+
+test('insumos separates GENERAL and null categories from the three canonical groups',()=>{
+  const {CotizacionPDF}=load(path.join(root,'components/pdf/CotizacionPDF.tsx'));
+  const html=renderToStaticMarkup(React.createElement(CotizacionPDF,{data:{tipo_servicio:'INSUMOS',format_code:'VENTA_INSUMOS',consecutivo:'007',fecha:'2026-11-09',total:119,items:[
+    {id:1,categoria:'EMPAQUES',descripcion:'Bolsa',referencia:'REF-E',cantidad:1,valor_unitario:50,valor_total:50},
+    {id:2,categoria:'MONITOREO',descripcion:'Indicador',codigo:'MON-2',cantidad:2,valor_unitario:10,valor_total:20},
+    {id:3,categoria:'EQUIPOS',descripcion:'Equipo',codigo:'EQ-3',cantidad:1,valor_unitario:30,valor_total:30,imagen_src:'/equipment.png'},
+    {id:4,categoria:'GENERAL',descripcion:'Otro',codigo:'GEN-4',cantidad:1,valor_unitario:5,valor_total:5},
+    {id:5,categoria:null,descripcion:'Sin categoría',cantidad:1,valor_unitario:4,valor_total:4},
+  ]}}));
+  assert.ok(html.indexOf('EMPAQUES PARA ESTERILIZACIÓN') < html.indexOf('MONITOREO ESTERILIZACIÓN'));
+  assert.ok(html.indexOf('MONITOREO ESTERILIZACIÓN') < html.indexOf('EQUIPOS APOYO TECNOLÓGICO'));
+  assert.ok(html.indexOf('EQUIPOS APOYO TECNOLÓGICO') < html.indexOf('OTROS INSUMOS / GENERAL'));
+  assert.match(html,/src="\/equipment.png"/);assert.match(html,/Sin categoría/);
+  assert.equal((html.match(/OTROS INSUMOS \/ GENERAL/g)||[]).length,1);
 });

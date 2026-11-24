@@ -8,9 +8,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+Antes de implementar, lee [Fuentes vigentes](docs/FUENTES_VIGENTES.md) y consulta solo la ruta afectada.
+
 ## Contexto y lectura progresiva
 
-- Determina si la tarea corresponde al frontend, backend o ambos; abre solo el mapa correspondiente: `docs/ESTRUCTURA_FRONTEND.md` y, si aplica, `../Sterinova-Backend/docs/ESTRUCTURA_BACKEND.md`.
+- Determina si la tarea corresponde al frontend, backend o ambos; usa `docs/FUENTES_VIGENTES.md` y, si aplica, `../Sterinova-Backend/docs/FUENTES_VIGENTES.md`. El código es la fuente actual de rutas; la documentación está en `docs/FUENTES_VIGENTES.md`.
 - Usa `docs/CONTEXTO_RAPIDO.md` para ubicar rutas y módulos; después localiza el área afectada y lee solo sus componentes, tipos, utilidades y pruebas directamente relacionados.
 - Amplía la lectura a dependencias directas cuando el cambio lo requiera; busca por símbolo y limita los patrones a `src/app`, `src/components`, `src/lib`, `tests` o `e2e`.
 - Ejecuta pruebas específicas con `node --test tests/<archivo>.test.mjs` o `npx playwright test e2e/<archivo>.spec.ts`; usa `npm test` para la suite unitaria y `npm run lint` para ESLint.

@@ -9,16 +9,12 @@ import ts from "typescript";
 const sourcePath = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
-  "src",
-  "lib",
-  "cotizacion-pdf-content.ts",
+  "src", "lib", "domain", "cotizacion-pdf-content.ts",
 );
 const pdfRenderDataPath = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
-  "src",
-  "lib",
-  "pdf-render-data.ts",
+  "src", "lib", "utils", "pdf-render-data.ts",
 );
 const stylesheetPath = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -45,11 +41,16 @@ const cotizacionPdfComponentPath = path.join(
   "pdf",
   "CotizacionPDF.tsx",
 );
+const cotizacionPdfTablesPath = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..", "src", "components", "pdf", "CotizacionPdfTables.tsx",
+);
 const source = readFileSync(sourcePath, "utf8");
 const pdfRenderDataSource = readFileSync(pdfRenderDataPath, "utf8");
 const stylesheet = readFileSync(stylesheetPath, "utf8");
 const cotizacionesPage = readFileSync(cotizacionesPagePath, "utf8");
 const cotizacionPdfComponent = readFileSync(cotizacionPdfComponentPath, "utf8");
+const cotizacionPdfTables = readFileSync(cotizacionPdfTablesPath, "utf8");
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 });
@@ -59,7 +60,13 @@ const { outputText: pdfRenderDataOutput } = ts.transpileModule(pdfRenderDataSour
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 });
 const pdfRenderDataModule = { exports: {} };
-runInNewContext(pdfRenderDataOutput, { exports: pdfRenderDataModule.exports });
+runInNewContext(pdfRenderDataOutput, {
+  exports: pdfRenderDataModule.exports,
+  require: (id) => {
+    if (id === "./cotizacion-pdf-content" || id === "@/lib/domain/cotizacion-pdf-content") return compiledModule.exports;
+    return {};
+  },
+});
 
 const contentByService = [
   {
@@ -150,11 +157,11 @@ test("aplica las paletas oficiales de los cinco formatos", () => {
 });
 
 test("la tabla dinámica solo renderiza los ítems de la cotización", () => {
-  assert.match(cotizacionPdfComponent, /\(data\.items \?\? \[\]\)\.filter/);
-  assert.match(cotizacionPdfComponent, /cells\.map/);
-  assert.match(cotizacionPdfComponent, /\{columns\[0\] \?\? "DESCRIPCIÓN"\}/);
-  assert.match(cotizacionPdfComponent, /No hay ítems registrados/);
-  assert.doesNotMatch(cotizacionPdfComponent, /Rollo plano PGM|BOLSA PRECORTADA/);
+  assert.match(cotizacionPdfTables, /items\.filter/);
+  assert.match(cotizacionPdfComponent, /CotizacionServicesTable/);
+  assert.match(cotizacionPdfTables, /No hay ítems registrados/);
+  assert.doesNotMatch(cotizacionPdfTables, /Rollo plano PGM|BOLSA PRECORTADA/);
+  assert.match(cotizacionPdfTables, /OTROS INSUMOS \/ GENERAL/);
 });
 
 test("las cotizaciones multipágina conservan encabezados y totales sin repetirlos", () => {
@@ -164,8 +171,8 @@ test("las cotizaciones multipágina conservan encabezados y totales sin repetirl
 });
 
 test("ajusta descripciones de procedimientos extensas y permite saltos de línea", () => {
-  assert.match(cotizacionPdfComponent, /whitespace-pre-line break-words border px-\[1\.5mm\] py-\[1\.1mm\]/);
-  assert.match(cotizacionPdfComponent, /whitespace-pre-line break-words border px-\[2mm\] py-\[0\.8mm\]/);
+  assert.match(cotizacionPdfTables, /whitespace-pre-line break-words border px-\[1\.5mm\] py-\[1\.1mm\]/);
+  assert.match(cotizacionPdfTables, /whitespace-pre-line break-words/);
 });
 
 test("reconstruye los datos de QR y de la orden desde los certificados históricos migrados", () => {
@@ -228,4 +235,54 @@ test("recupera el transporte si el snapshot solo conserva el subtotal combinado"
   });
   assert.equal(quote.valor_transporte, 15000);
   assert.equal(quote.aplica_transporte, true);
+});
+
+test("preserva los metadatos canónicos y los sellos de snapshots v2", () => {
+  const snapshot = {
+    schema_version: 2,
+    documento: { tipo: "COTIZACION", consecutivo: "007", fecha_emision: "2026-11-10T12:00:00.000Z" },
+    formato: {
+      format_code: "SERV_ETO_FAB",
+      quote_prefix: "COT-CMED",
+      format_metadata: { prefix: "COT-CMED", title: "ESTERILIZACIÓN INDUSTRIAL", subtitle: "Cotización de Servicios", intro: "Intro canónica" },
+      configuracion_json: {
+        document_code: "R-CM-07-2",
+        version_label: 5,
+        version_date: "2026-11-20",
+        detail: { pricing_note: "Precios antes de IVA (19%)" },
+      },
+    },
+    cliente: { id: 2, razon_social: "Cliente" },
+    firmas: {
+      realizo: { nombre: "Laura Creadora", cargo: "Asesora", celular: "3001112233", correo: "laura@example.com" },
+      aprobo: { nombre: "Carlos Aprobador", cargo: "Gerente", celular: "3009998877", correo: "carlos@example.com" },
+    },
+    cotizacion: { tipo_servicio: "FABRICANTE", items: [], subtotal: 0, iva: 0, total: 0 },
+    sellos: { certificaciones: [{ imagen_src: "/seal.png" }] },
+    reconstruido: true,
+  };
+  const data = pdfRenderDataModule.exports.cotizacionFromPdfSnapshot(snapshot);
+  const metadata = pdfRenderDataModule.exports.formatMetadataFromSnapshot(snapshot.formato, "FABRICANTE");
+  assert.equal(data.format_code, "SERV_ETO_FAB");
+  assert.equal(data.quote_prefix, "COT-CMED");
+  assert.equal(data.format_metadata.intro, "Intro canónica");
+  assert.equal(data.reconstruido, true);
+  assert.equal(data.firmas.realizo.nombre, "Laura Creadora");
+  assert.equal(data.firmas.aprobo.correo, "carlos@example.com");
+  assert.equal(data.sellos.certificaciones.length, 1);
+  assert.equal(metadata.formatCode, "SERV_ETO_FAB");
+  assert.equal(metadata.formatMetadata.title, "ESTERILIZACIÓN INDUSTRIAL");
+  assert.equal(metadata.documentControl.codigo, "R-CM-07-2");
+  assert.equal(metadata.documentControl.versionLabel, "05");
+  assert.equal(metadata.documentControl.fechaVersion, "20-11-2026");
+
+  const fallbackControl = pdfRenderDataModule.exports.formatMetadataFromSnapshot({
+    codigo: "R-CM-07-3",
+    version: 4,
+    fecha_version: "2026-10-15",
+    configuracion_json: {},
+  });
+  assert.equal(fallbackControl.documentControl.codigo, "R-CM-07-3");
+  assert.equal(fallbackControl.documentControl.versionLabel, "04");
+  assert.equal(fallbackControl.documentControl.fechaVersion, "15-10-2026");
 });

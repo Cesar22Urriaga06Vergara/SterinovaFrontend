@@ -2,12 +2,13 @@
 
 import { FormEvent, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
-import type { OrdenServicio } from "@/lib/logistica-types";
+import type { OrdenServicio } from "@/lib/types/logistica";
 
 export type EstadoEventoOrden =
   | "RECOGIDO"
   | "EN_PLANTA"
-  | "ENTREGADO";
+  | "ENTREGADO"
+  | "REPROCESO";
 export type EventoOrdenInput = {
   responsable: string;
   recibido_por?: string;
@@ -27,6 +28,7 @@ const eventLabels: Record<EstadoEventoOrden, string> = {
   RECOGIDO: "Recogida del material",
   EN_PLANTA: "Recepción en planta",
   ENTREGADO: "Entrega al cliente",
+  REPROCESO: "Reapertura para reproceso",
 };
 
 export function RegistroEventoOrdenModal({
@@ -43,7 +45,7 @@ export function RegistroEventoOrdenModal({
   onSubmit: (evento: EventoOrdenInput) => void;
 }) {
   const [responsable, setResponsable] = useState("");
-  const [recibidoPor, setRecibidoPor] = useState("");
+  const [recibidoPor, setRecibidoPor] = useState(estado === "ENTREGADO" ? orden.recibido_por_cliente ?? "" : "");
   const [entregadoPor, setEntregadoPor] = useState("");
   const [transportista, setTransportista] = useState("");
   const [observaciones, setObservaciones] = useState("");
@@ -52,7 +54,7 @@ export function RegistroEventoOrdenModal({
       new Map(
         (orden.materiales ?? []).flatMap((material) =>
           material.id
-            ? [[material.id, { cantidad: "", cajas: "" }] as const]
+            ? [[material.id, { cantidad: estado === "ENTREGADO" ? String(material.cantidad_entregada ?? "") : "", cajas: estado === "ENTREGADO" ? String(material.cajas_entregadas ?? "") : "" }] as const]
             : [],
         ),
       ),

@@ -1,11 +1,10 @@
-import { LegacyCertificadoPDF } from '@/components/pdf/LegacyCertificadoPDF';
 import { Suspense } from 'react';
 import { headers } from 'next/headers';
 import { connection } from 'next/server';
 import { notFound } from 'next/navigation';
-import { CertificadoPDF } from '@/components/pdf/CertificadoPDF';
-import { certificadoFromPdfSnapshot } from '@/lib/pdf-render-data';
-import { readPdfRenderToken } from '@/lib/pdf-render-token';
+import { CertificadoPdfRenderer } from '@/components/pdf/CertificadoPdfRenderer';
+import { certificadoFromPdfSnapshot } from '@/lib/utils/pdf-render-data';
+import { readPdfRenderToken } from '@/lib/utils/pdf-render-token';
 
 export default function RenderCertificadoPage() {
   return <Suspense fallback={<main className="pdf-render-page" />}><RenderCertificadoDocument /></Suspense>;
@@ -27,10 +26,12 @@ async function RenderCertificadoDocument() {
   if (!token || !secret) notFound();
 
   const snapshot = decodeSnapshot(token, secret);
-  const Renderer=snapshot.schema_version===2?CertificadoPDF:LegacyCertificadoPDF;
   return (
     <main className="pdf-print-root pdf-render-page">
-      <Renderer data={certificadoFromPdfSnapshot(snapshot)} />
+      <CertificadoPdfRenderer
+        schemaVersion={snapshot.schema_version as number | undefined}
+        data={certificadoFromPdfSnapshot(snapshot)}
+      />
     </main>
   );
 }

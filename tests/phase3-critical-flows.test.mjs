@@ -22,7 +22,7 @@ function loadTypeScript(relativePath) {
 }
 
 test("expone los siete tipos de cotización y sus prefijos del backend", () => {
-  const { TIPOS_SERVICIO } = loadTypeScript("src/lib/cotizacion-types.ts");
+  const { TIPOS_SERVICIO } = loadTypeScript("src/lib/types/cotizacion.ts");
   const quotePage = readFileSync(
     path.join(root, "src/components/cotizaciones/CotizacionConfiguracionSection.tsx"),
     "utf8",
@@ -50,7 +50,7 @@ test("expone los siete tipos de cotización y sus prefijos del backend", () => {
 });
 
 test("valida contraseñas según el mínimo de 10 caracteres del backend", () => {
-  const { validateUserForm } = loadTypeScript("src/lib/user-validation.ts");
+  const { validateUserForm } = loadTypeScript("src/lib/domain/user-validation.ts");
   const form = {
     nombre: "Ana",
     email: "ana@example.com",
@@ -72,7 +72,7 @@ test("valida contraseñas según el mínimo de 10 caracteres del backend", () =>
 });
 
 test("valida campos requeridos y formato de correos con errores por campo", () => {
-  const { validateUserForm } = loadTypeScript("src/lib/user-validation.ts");
+  const { validateUserForm } = loadTypeScript("src/lib/domain/user-validation.ts");
 
   assert.deepEqual(
     { ...validateUserForm(
@@ -90,7 +90,7 @@ test("valida campos requeridos y formato de correos con errores por campo", () =
 
 test("el rechazo de Calidad no acepta motivos vacíos ni de solo espacios", () => {
   const { getRejectReasonError } = loadTypeScript(
-    "src/lib/calidad-validation.ts",
+    "src/lib/domain/calidad-validation.ts",
   );
 
   assert.equal(getRejectReasonError("   "), "El motivo del rechazo es obligatorio.");
@@ -120,7 +120,7 @@ test("Calidad confirma con contraseña en modal y notifica errores de aprobació
     path.join(root, "src/app/(erp)/calidad/revisar/[ciclo_id]/page.tsx"),
     "utf8",
   );
-  const apiClient = readFileSync(path.join(root, "src/lib/api.ts"), "utf8");
+  const apiClient = readFileSync(path.join(root, "src/lib/api/client.ts"), "utf8");
 
   assert.match(qualityPage, /setApprovalOpen\(true\)/);
   assert.match(qualityPage, /getRejectReasonError/);
@@ -133,7 +133,7 @@ test("Usuarios valida antes de crear y muestra errores junto a cada campo", () =
     "utf8",
   );
   const userDialog = readFileSync(
-    path.join(root, "src/app/(erp)/usuarios/UserDialogs.tsx"),
+    path.join(root, "src/app/(erp)/usuarios/_components/UserDialogs.tsx"),
     "utf8",
   );
 
@@ -153,7 +153,7 @@ test("administración de usuarios usa permisos RBAC y emite un enlace de restabl
     "utf8",
   );
   const userTable = readFileSync(
-    path.join(root, "src/app/(erp)/usuarios/UsersTable.tsx"),
+    path.join(root, "src/app/(erp)/usuarios/_components/UsersTable.tsx"),
     "utf8",
   );
 

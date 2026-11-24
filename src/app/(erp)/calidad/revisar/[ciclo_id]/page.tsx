@@ -4,20 +4,21 @@ import {
   EvaluacionTecnica,
   type SeleccionesCalidad,
 } from "@/components/calidad/EvaluacionTecnica";
-import { evaluacionesParaAprobar } from "@/lib/operational-forms";
+import { evaluacionesParaAprobar } from "@/lib/domain/operational-forms";
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Check, Download, LoaderCircle, X } from "lucide-react";
-import { api, downloadPdfFromBackend } from "@/lib/api";
+import { api, downloadPdfFromBackend } from "@/lib/api/client";
+import { getAsyncApiErrorMessage } from "@/lib/api/errors";
 import { notifyToast } from "@/components/ui/states/toast-events";
 import type {
   CicloCalidad,
   CertificadoEsterilizacion,
-} from "@/lib/calidad-types";
-import { getRejectReasonError } from "@/lib/calidad-validation";
-import { formatDateTime } from "@/lib/format";
-import { useSession } from "@/lib/session";
+} from "@/lib/types/calidad";
+import { getRejectReasonError } from "@/lib/domain/calidad-validation";
+import { formatDateTime } from "@/lib/utils/format";
+import { useSession } from "@/context/session";
 import { Modal } from "@/components/ui/Modal";
 
 function errorMessage(error: unknown, fallback: string) {
@@ -133,10 +134,8 @@ export default function RevisarCicloPage() {
         `/certificados/${issuedCertificate.id}/descargar`,
         `CERTIFICADO-${issuedCertificate.consecutivo}.pdf`,
       );
-    } catch {
-      setError(
-        `No se pudo descargar el certificado ${issuedCertificate.consecutivo}.`,
-      );
+    } catch (cause) {
+      setError(await getAsyncApiErrorMessage(cause));
     } finally {
       setDownloadingCertificate(false);
     }

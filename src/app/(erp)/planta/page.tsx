@@ -2,15 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { api } from "@/lib/api";
-import { ESTADO_COLORES, ESTADO_LABELS, OrdenServicio } from "@/lib/logistica-types";
-import { CicloEsterilizacion } from "@/lib/planta-types";
-import { formatDateTime } from "@/lib/format";
+import { api } from "@/lib/api/client";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import { ESTADO_COLORES, ESTADO_LABELS, OrdenServicio } from "@/lib/types/logistica";
+import { CicloEsterilizacion } from "@/lib/types/planta";
+import { formatDateTime } from "@/lib/utils/format";
 import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ErrorState } from "@/components/ui/states/ErrorState";
 import { TableState } from "@/components/ui/states/TableState";
-import { useSession } from "@/lib/session";
+import { useSession } from "@/context/session";
+import { ReprocessAuthorizationButton } from "@/components/planta/ReprocessAuthorizationButton";
 
 export default function PlantaPage() {
   const router = useRouter();
@@ -19,6 +21,7 @@ export default function PlantaPage() {
   const canViewOrders = can("planta.ordenes.ver");
   const canViewCycles = can("planta.ciclos.ver");
   const canCreateCycle = can("planta.ciclos.crear");
+  const canAuthorizeReprocess = can("planta.reprocesos.registrar");
   const [ordenes, setOrdenes] = useState<OrdenServicio[]>([]);
   const [ciclos, setCiclos] = useState<CicloEsterilizacion[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,9 +39,9 @@ export default function PlantaPage() {
           setCiclos(ciclosResponse.data);
         }
       })
-      .catch(() => {
+      .catch((cause: unknown) => {
         if (active) {
-          setLoadError("No se pudieron cargar las órdenes y ciclos de planta.");
+          setLoadError(getApiErrorMessage(cause));
         }
       })
       .finally(() => {
@@ -60,8 +63,8 @@ export default function PlantaPage() {
       ]);
       setOrdenes(ordenesResponse.data);
       setCiclos(ciclosResponse.data);
-    } catch {
-      setLoadError("No se pudieron cargar las órdenes y ciclos de planta.");
+    } catch (cause) {
+      setLoadError(getApiErrorMessage(cause));
     } finally {
       setLoading(false);
     }
@@ -167,13 +170,14 @@ export default function PlantaPage() {
                   <th className="px-4 py-3 text-caption font-semibold uppercase tracking-wide">Fecha de proceso</th>
                   <th className="px-4 py-3 text-caption font-semibold uppercase tracking-wide">Operador</th>
                   <th className="px-4 py-3 text-caption font-semibold uppercase tracking-wide">Estado</th>
+                  <th className="px-4 py-3 text-caption font-semibold uppercase tracking-wide">Reproceso</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-border/60 bg-surface">
                 {loading ? (
-                  <TableState colSpan={6} message="Cargando historial de ciclos..." loading />
+                  <TableState colSpan={7} message="Cargando historial de ciclos..." loading />
                 ) : ciclos.length === 0 ? (
-                  <TableState colSpan={6} message="Aún no hay ciclos registrados." />
+                  <TableState colSpan={7} message="Aún no hay ciclos registrados." />
                 ) : (
                   ciclos.map((ciclo) => (
                     <tr key={ciclo.id} className="text-surface-foreground transition-colors hover:bg-background/60">
@@ -187,6 +191,12 @@ export default function PlantaPage() {
                       </td>
                       <td className="px-4 py-3">{ciclo.operador?.nombre ?? "—"}</td>
                       <td className="px-4 py-3">{ciclo.estado.replaceAll("_", " ")}</td>
+                      <td className="px-4 py-3">{ciclo.estado === "RECHAZADO" ? (
+                        ciclo.reproceso_planta_autorizado_por_id ? "Autorizado por Planta" :
+                        ciclo.reproceso_calidad_autorizado_por_id ? (
+                          canAuthorizeReprocess ? <ReprocessAuthorizationButton cycleId={ciclo.id} area="planta" onSuccess={() => void refreshData()} /> : "Pendiente de Planta"
+                        ) : "Pendiente de Calidad"
+                      ) : "—"}</td>
                     </tr>
                   ))
                 )}

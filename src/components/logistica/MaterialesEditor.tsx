@@ -1,7 +1,7 @@
 "use client";
-import type { MaterialRecibido } from "@/lib/operational-types";
-import { nuevoMaterial } from "@/lib/operational-forms";
-import type { Cotizacion } from "@/lib/cotizacion-types";
+import type { MaterialRecibido } from "@/lib/types/operational";
+import { nuevoMaterial } from "@/lib/domain/operational-forms";
+import type { Cotizacion } from "@/lib/types/cotizacion";
 
 const textFields = [
   ["descripcion", "Descripción"],

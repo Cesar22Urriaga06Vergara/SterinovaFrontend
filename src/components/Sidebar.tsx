@@ -22,8 +22,8 @@ import {
   getActiveNavigationHref,
   getVisibleNavigationSections,
   type NavigationIcon,
-} from "@/lib/navigation";
-import { useSession } from "@/lib/session";
+} from "@/lib/utils/navigation";
+import { useSession } from "@/context/session";
 import { BrandLogo } from "@/components/BrandLogo";
 
 const icons: Record<NavigationIcon, LucideIcon> = {

@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
-import type { ProductoCatalogo } from "@/lib/producto-types";
-import type { TipoServicioCotizacion } from "@/lib/cotizacion-types";
+import type { ProductoCatalogo } from "@/lib/types/producto";
+import type { TipoServicioCotizacion } from "@/lib/types/cotizacion";
 import type { DraftItem } from "./cotizacion-draft.types";
 import { CotizacionCatalogSearch } from "./CotizacionCatalogSearch";
 import { CotizacionItemsTable } from "./CotizacionItemsTable";

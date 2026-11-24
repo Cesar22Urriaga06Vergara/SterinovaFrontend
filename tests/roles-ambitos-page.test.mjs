@@ -32,11 +32,11 @@ const { outputText } = ts.transpileModule(source, {
     target: ts.ScriptTarget.ES2020,
   },
 });
-const module = { exports: {} };
-runInNewContext(outputText, { exports: module.exports });
+const transpiledModule = { exports: {} };
+runInNewContext(outputText, { exports: transpiledModule.exports });
 
 test("la vista conserva la opción de crear el primer ámbito cuando la lista está vacía", () => {
-  const view = module.exports.buildRolesAmbitosViewModel([], true);
+  const view = transpiledModule.exports.buildRolesAmbitosViewModel([], true);
   const page = readFileSync(pagePath, "utf8");
 
   assert.equal(view.scopeCount, 0);
@@ -52,7 +52,7 @@ test("la vista conserva la opción de crear el primer ámbito cuando la lista es
 });
 
 test("el ámbito global permite crear el primer ámbito operativo", () => {
-  const view = module.exports.buildRolesAmbitosViewModel(
+  const view = transpiledModule.exports.buildRolesAmbitosViewModel(
     [{ id: 1, code: "GLOBAL", name: "Global", kind: "GLOBAL" }],
     true,
   );

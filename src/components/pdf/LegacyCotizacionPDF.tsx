@@ -1,12 +1,12 @@
 "use client";
-import { ivaLabel } from "@/lib/iva";
+import { ivaLabel } from "@/lib/domain/iva";
 
 import { forwardRef, type CSSProperties } from "react";
 import Image from "next/image";
-import { Cotizacion, formatearMoneda } from "@/lib/cotizacion-types";
-import { formatDate } from "@/lib/format";
-import { getCotizacionPdfContent } from "@/lib/cotizacion-pdf-content";
-import type { PdfFormatMetadata } from "@/lib/pdf-render-data";
+import { Cotizacion, formatearMoneda } from "@/lib/types/cotizacion";
+import { formatDate } from "@/lib/utils/format";
+import { getCotizacionPdfContent } from "@/lib/domain/cotizacion-pdf-content";
+import type { PdfFormatMetadata } from "@/lib/utils/pdf-render-data";
 
 type Props = {
   data: Cotizacion;
