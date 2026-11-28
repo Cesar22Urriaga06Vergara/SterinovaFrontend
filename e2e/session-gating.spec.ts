@@ -26,7 +26,7 @@ for (const allowed of [false, true]) {
     });
     await page.goto('/logistica');
     await requested;
-    await expect(page.getByRole('status')).toContainText('Validando sesión');
+    await expect(page.getByRole('status')).toContainText('Cargando contenido…');
     // A browser turn lets any mounted child effects run while /auth/me is pending.
     await page.evaluate(() => new Promise(requestAnimationFrame));
     const requestsBeforeValidation = [...operationalRequests];

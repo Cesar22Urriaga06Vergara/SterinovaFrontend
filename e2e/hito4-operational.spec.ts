@@ -3,23 +3,20 @@ async function session(page:Page){
   await page.addInitScript(()=>localStorage.setItem('access_token','hito4-test-token'));
   await page.route('http://localhost:3002/auth/me',route=>route.fulfill({json:{user:{id:1,nombre:'Prueba',rol:'Admin'},permissions:['logistica.ordenes.ver','logistica.ordenes.crear','logistica.cotizaciones_disponibles.ver','planta.ordenes.ver','planta.ciclos.crear'],capabilities:[],available_scopes:[{id:2,name:'Operación',kind:'DEPARTMENT'}],current_scope:{id:2,name:'Operación',kind:'DEPARTMENT'}}}));
 }
-test('captures material lots, packaging, zero samples and N/A in a logistics order',async({page})=>{
+test('inherits quoted material and captures its operational lot in a logistics order',async({page})=>{
   await session(page);
   await page.route('http://localhost:3002/logistica/ordenes',route=>route.request().method()==='GET'?route.fulfill({json:[]}):route.fulfill({status:201,json:{id:1}}));
-  await page.route('http://localhost:3002/logistica/cotizaciones-aprobadas',route=>route.fulfill({json:[{id:1,consecutivo:'COT-IND-001',tipo_servicio:'INDUSTRIAL_ETO',total:105,cliente:{razon_social:'Cliente'}}]}));
+  await page.route('http://localhost:3002/logistica/cotizaciones-aprobadas',route=>route.fulfill({json:[{id:1,consecutivo:'COT-IND-001',tipo_servicio:'INDUSTRIAL_ETO',total:105,cliente:{razon_social:'Cliente'},items:[{id:10,descripcion:'Material inicial',cantidad:1}]}]}));
   await page.goto('/logistica');
   await page.getByRole('button',{name:'Generar Orden de Recolección'}).click();
-  await page.getByLabel('Cotización aprobada').selectOption('1');
+  await page.getByLabel('Cotización aceptada por el cliente').selectOption('1');
+  await page.getByLabel('Orden de Compra del cliente').fill('OC-REAL-001');
   await page.getByLabel('Fecha programada').fill('2026-11-09');
-  await page.getByLabel('Descripción material 1',{exact:true}).fill('Material quirúrgico');
-  await page.getByLabel('Lote material 1',{exact:true}).fill('L-REAL');
-  await page.getByLabel('Referencia material 1',{exact:true}).fill('REF-REAL');
-  await page.getByLabel('Empaque material 1',{exact:true}).fill('BOLSA PGM');
-  await page.getByLabel('Cantidad material 1',{exact:true}).fill('39');
-  await page.getByLabel('Muestras de retención material 1',{exact:true}).fill('0');
+  await page.getByLabel('Lote ítem 1',{exact:true}).fill('L-REAL');
+  await page.getByLabel('Cantidad inicial ítem 1',{exact:true}).fill('39');
   const request=page.waitForRequest(r=>r.url().endsWith('/logistica/ordenes')&&r.method()==='POST');
   await page.getByRole('button',{name:'Crear Orden',exact:true}).click();
-  expect((await request).postDataJSON()).toMatchObject({metodo_esterilizacion:'ETO',materiales:[{descripcion:'Material quirúrgico',lote:'L-REAL',referencia:'REF-REAL',empaque:'BOLSA PGM',cantidad:39,muestras_retencion:0,muestras_cliente:null}]});
+  expect((await request).postDataJSON()).toMatchObject({orden_compra_cliente:'OC-REAL-001',materiales:[{descripcion:'Material inicial',lote:'L-REAL',cantidad:39,muestras_retencion:null,muestras_cliente:null}]});
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 test('registers vapor with an operational date and separate drying, without inventing air time',async({page})=>{

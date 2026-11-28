@@ -104,6 +104,9 @@ test("presenta error recuperable cuando falla la API de Calidad", async ({
   await page.route("http://localhost:3002/certificados", (route) =>
     route.fulfill({ json: [] }),
   );
+  await page.route("http://localhost:3002/calidad/reprocesos", (route) =>
+    route.fulfill({ json: [] }),
+  );
 
   await page.goto("/calidad");
 
@@ -135,6 +138,9 @@ test("aprueba un ciclo de Calidad con contraseña y confirma con toast", async (
     route.fulfill({ json: [pendingCycle] }),
   );
   await page.route("http://localhost:3002/certificados", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route("http://localhost:3002/calidad/reprocesos", (route) =>
     route.fulfill({ json: [] }),
   );
   await page.route("http://localhost:3002/calidad/ciclos/21", (route) =>

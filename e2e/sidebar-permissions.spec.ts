@@ -4,7 +4,7 @@ const scenarios = [
   { name: 'comercial', permissions: ['clientes.ver', 'productos.gestionar', 'cotizaciones.ver'], groups: ['Comercial'], links: ['Inicio', 'Clientes', 'Catálogo', 'Cotizaciones'] },
   { name: 'planta', permissions: ['planta.ordenes.ver'], groups: ['Operación'], links: ['Inicio', 'Planta'] },
   { name: 'varias áreas', permissions: ['clientes.ver', 'planta.ordenes.ver'], groups: ['Comercial', 'Operación'], links: ['Inicio', 'Clientes', 'Planta'] },
-  { name: 'administración amplia', permissions: ['clientes.ver', 'productos.gestionar', 'cotizaciones.ver', 'logistica.ordenes.ver', 'planta.ordenes.ver', 'calidad.ciclos.ver', 'solicitudes_anulacion.ver', 'usuarios.ver', 'formatos.ver', 'sellos.ver'], groups: ['Comercial', 'Operación', 'Gestión', 'Documentos'], links: ['Inicio', 'Clientes', 'Catálogo', 'Cotizaciones', 'Logística', 'Planta', 'Calidad', 'Solicitudes de anulación', 'Usuarios', 'Plantillas', 'Sellos'] },
+  { name: 'administración amplia', permissions: ['clientes.ver', 'productos.gestionar', 'cotizaciones.ver', 'logistica.ordenes.ver', 'logistica.conductores.ver', 'planta.ordenes.ver', 'calidad.ciclos.ver', 'solicitudes_anulacion.ver', 'usuarios.ver', 'formatos.ver', 'sellos.ver'], groups: ['Comercial', 'Operación', 'Gestión', 'Documentos'], links: ['Inicio', 'Clientes', 'Catálogo', 'Cotizaciones', 'Logística', 'Conductores', 'Planta', 'Calidad', 'Solicitudes de anulación', 'Usuarios', 'Plantillas', 'Sellos'] },
 ];
 
 for (const scenario of scenarios) {

@@ -31,9 +31,11 @@ test('loads and edits the full draft using its stored tax and version', async ({
   await page.getByLabel('Tipo de cotización').selectOption('INSUMOS');
   await page.getByLabel('Notas comerciales adicionales (opcional)').fill('Crédito');
   await page.getByPlaceholder('Descripción del producto o servicio').fill('Servicio modificado');
+  await page.getByRole('button', { name: 'Editar detalles' }).first().click();
   await page.getByLabel('Categoría').selectOption('EMPAQUES');
+  await page.getByRole('button', { name: 'Guardar detalles' }).click();
   await page.locator('tbody input[type=number]').first().fill('2');
-  await page.getByRole('button', {name: 'Añadir Ítem'}).click();
+  await page.getByRole('button', {name: 'Agregar ítem manual'}).click();
   await expect(page.locator('form tbody tr')).toHaveCount(2);
   await page.getByRole('button', {name: 'Eliminar ítem'}).nth(1).click();
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));

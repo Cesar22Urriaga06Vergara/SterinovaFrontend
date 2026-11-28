@@ -35,6 +35,7 @@ export default function CalidadPage() {
   const [loadError, setLoadError] = useState("");
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [exporting, setExporting] = useState(false);
+  const loadErrorMessage = "No se pudieron cargar los ciclos y certificados de Calidad.";
 
   async function handleExportExcel() {
     if (!canExportCertificates || exporting) return;
@@ -79,7 +80,7 @@ export default function CalidadPage() {
       setCertificados(certificateResponse.data);
       setReprocesos(reprocessResponse.data);
     } catch (cause) {
-      setLoadError(getApiErrorMessage(cause));
+      setLoadError(loadErrorMessage);
     } finally {
       setLoading(false);
     }
@@ -99,7 +100,7 @@ export default function CalidadPage() {
         setReprocesos(reprocessResponse.data);
       })
       .catch((cause: unknown) => {
-        if (active) setLoadError(getApiErrorMessage(cause));
+        if (active) setLoadError(loadErrorMessage);
       })
       .finally(() => {
         if (active) setLoading(false);

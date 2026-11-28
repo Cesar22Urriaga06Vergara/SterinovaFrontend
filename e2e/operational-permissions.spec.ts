@@ -14,7 +14,7 @@ for (const scenario of [
       if (path === '/auth/me') {
         await route.fulfill({ json: { user: { id: 7, nombre: 'Ana' }, permissions: [scenario.permission],
           capabilities: [], current_scope: null, available_scopes: [] } });
-      } else if (path === scenario.endpoint) {
+      } else if (path === scenario.endpoint || (scenario.permission === 'calidad.ciclos.ver' && path === '/calidad/reprocesos')) {
         await route.fulfill({ json: [] });
       } else {
         deniedRequests.push(path);
