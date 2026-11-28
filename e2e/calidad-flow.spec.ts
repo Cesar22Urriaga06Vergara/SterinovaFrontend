@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 // Identity is now loaded from the backend instead of the stored user fixture.
 test.beforeEach(async ({ page }) => {
-  await page.route("http://localhost:3001/auth/me", route => route.fulfill({ json: {
+  await page.route("http://localhost:3002/auth/me", route => route.fulfill({ json: {
     user: { id: 1, nombre: "Coordinador", rol: "Admin" },
     permissions: ["calidad.ciclos.ver", "calidad.aprobar", "calidad.rechazar", "certificados.ver", "certificados.descargar", "cotizaciones.ver", "cotizaciones.crear", "cotizaciones.previsualizar", "cotizaciones.descargar", "cotizaciones.editar", "cotizaciones.emitir"],
     current_scope: { id: 2, name: "Comercial", kind: "DEPARTMENT" },
@@ -41,7 +41,7 @@ const pendingCycle = {
 
 test('el diálogo de rechazo contiene el foco y Escape lo devuelve al botón', async ({ page }) => {
   await seedSession(page);
-  await page.route('http://localhost:3001/calidad/ciclos/21', route => route.fulfill({ json: pendingCycle }));
+  await page.route('http://localhost:3002/calidad/ciclos/21', route => route.fulfill({ json: pendingCycle }));
   await page.goto('/calidad/revisar/21');
   const trigger = page.getByRole('button', { name: 'Rechazar', exact: true });
   await trigger.click();
@@ -57,10 +57,10 @@ test('el diálogo de rechazo contiene el foco y Escape lo devuelve al botón', a
 
 test('No cumple impide emitir y queda incluido al rechazar',async({page})=>{
   await seedSession(page);
-  await page.route('http://localhost:3001/calidad/ciclos/21',route=>route.fulfill({json:pendingCycle}));
-  await page.route('http://localhost:3001/calidad/pendientes',route=>route.fulfill({json:[]}));
-  await page.route('http://localhost:3001/certificados',route=>route.fulfill({json:[]}));
-  await page.route('http://localhost:3001/calidad/rechazar',route=>route.fulfill({json:{id:21}}));
+  await page.route('http://localhost:3002/calidad/ciclos/21',route=>route.fulfill({json:pendingCycle}));
+  await page.route('http://localhost:3002/calidad/pendientes',route=>route.fulfill({json:[]}));
+  await page.route('http://localhost:3002/certificados',route=>route.fulfill({json:[]}));
+  await page.route('http://localhost:3002/calidad/rechazar',route=>route.fulfill({json:{id:21}}));
   await page.goto('/calidad/revisar/21');
   await page.getByLabel('Especificación de Temperatura',{exact:true}).selectOption('0');
   await page.getByLabel('Evaluación de Temperatura',{exact:true}).selectOption('NO_CUMPLE');
@@ -92,7 +92,7 @@ test("presenta error recuperable cuando falla la API de Calidad", async ({
 }) => {
   await seedSession(page);
   let failPendingRequests = true;
-  await page.route("http://localhost:3001/calidad/pendientes", (route) => {
+  await page.route("http://localhost:3002/calidad/pendientes", (route) => {
     return failPendingRequests
       ? route.fulfill({
           status: 500,
@@ -101,7 +101,7 @@ test("presenta error recuperable cuando falla la API de Calidad", async ({
         })
       : route.fulfill({ json: [pendingCycle] });
   });
-  await page.route("http://localhost:3001/certificados", (route) =>
+  await page.route("http://localhost:3002/certificados", (route) =>
     route.fulfill({ json: [] }),
   );
 
@@ -131,16 +131,16 @@ test("aprueba un ciclo de Calidad con contraseña y confirma con toast", async (
   page,
 }) => {
   await seedSession(page);
-  await page.route("http://localhost:3001/calidad/pendientes", (route) =>
+  await page.route("http://localhost:3002/calidad/pendientes", (route) =>
     route.fulfill({ json: [pendingCycle] }),
   );
-  await page.route("http://localhost:3001/certificados", (route) =>
+  await page.route("http://localhost:3002/certificados", (route) =>
     route.fulfill({ json: [] }),
   );
-  await page.route("http://localhost:3001/calidad/ciclos/21", (route) =>
+  await page.route("http://localhost:3002/calidad/ciclos/21", (route) =>
     route.fulfill({ json: pendingCycle }),
   );
-  await page.route("http://localhost:3001/calidad/aprobar", (route) =>
+  await page.route("http://localhost:3002/calidad/aprobar", (route) =>
     route.fulfill({
       status: 201,
       json: {

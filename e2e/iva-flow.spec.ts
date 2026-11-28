@@ -2,18 +2,18 @@ import { expect, test } from '@playwright/test';
 
 test('uses database IVA in preview, sends only the expected version and refreshes a changed rate', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('access_token', 'test-token'));
-  await page.route('http://localhost:3001/auth/me', route => route.fulfill({ json: {
+  await page.route('http://localhost:3002/auth/me', route => route.fulfill({ json: {
     user: { id: 27, nombre: 'Otro Comercial', rol: 'Comercial' },
     permissions: ['cotizaciones.crear', 'cotizaciones.ver'], capabilities: [],
     current_scope: { id: 2, name: 'Comercial', kind: 'DEPARTMENT' },
     available_scopes: [{ id: 2, name: 'Comercial', kind: 'DEPARTMENT' }],
   } }));
-  await page.route('http://localhost:3001/clientes', route => route.fulfill({ json: [{ id: 12, razon_social: 'Cliente IVA' }] }));
+  await page.route('http://localhost:3002/clientes', route => route.fulfill({ json: [{ id: 12, razon_social: 'Cliente IVA' }] }));
   let version = 2;
-  await page.route('http://localhost:3001/cotizaciones/iva-vigente', route => route.fulfill({ json: {
+  await page.route('http://localhost:3002/cotizaciones/iva-vigente', route => route.fulfill({ json: {
     id: version, version, tasa: version === 2 ? '0.050000' : '0.080000', vigente_desde: '2026-11-09T00:00:00Z',
   } }));
-  await page.route('http://localhost:3001/cotizaciones', async route => {
+  await page.route('http://localhost:3002/cotizaciones', async route => {
     if (route.request().method() !== 'POST') return route.fulfill({ json: [] });
     const payload = route.request().postDataJSON();
     expect(payload).not.toHaveProperty('iva');

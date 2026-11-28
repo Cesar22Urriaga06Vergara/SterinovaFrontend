@@ -24,7 +24,7 @@
 
 `npm run test` ejecuta la suite `.mjs` de `tests/` mediante `node --test tests/*.test.mjs`.
 
-`npm run test:e2e` ejecuta Playwright Test en Chromium headless y configura el frontend en `http://localhost:3004` y la API simulada en `http://localhost:3002`. Algunas rutas interceptadas en `e2e/` aún apuntan a `3001`, por lo que deben actualizarse antes de considerar confiable el resultado E2E. La suite está diseñada para ejecutarse sin backend ni base de datos. Cubren login → creación de cotización (incluye los siete tipos y estado de carga), recuperación de error 500 y aprobación de Calidad, y descarga de PDF con verificación del estado de carga y el evento de descarga. El detalle de escenarios está en [flujos críticos](./GUIA_UI_UX.md#doc-ui-ux-flujos-criticos).
+`npm run test:e2e` ejecuta Playwright Test en Chromium headless y configura el frontend en `http://localhost:3004` y la API simulada en `http://localhost:3002`. Todas las intercepciones usan ahora el mismo host/puerto que `NEXT_PUBLIC_API_URL`, por lo que la suite no depende de un endpoint obsoleto. La suite está diseñada para ejecutarse sin backend ni base de datos. Cubren login → creación de cotización (incluye los siete tipos y estado de carga), recuperación de error 500 y aprobación de Calidad, y descarga de PDF con verificación del estado de carga y el evento de descarga. El detalle de escenarios está en [flujos críticos](./GUIA_UI_UX.md#doc-ui-ux-flujos-criticos).
 
 Estas pruebas no cubren la cadena completa de negocio cotización → orden → ciclo → certificado contra un entorno staging. Tampoco documentan pruebas de accesibilidad con teclado/lector, responsive por breakpoints o aceptación visual de PDF.
 
@@ -58,4 +58,3 @@ El cliente Axios y el formulario de login utilizan `NEXT_PUBLIC_API_URL`; si no 
 Para renderizado oficial de PDFs, el frontend debe ser accesible desde el backend por `PDF_RENDER_BASE_URL` o `FRONTEND_INTERNAL_URL`, y ambos entornos necesitan el mismo `PDF_RENDER_SECRET` privado. Consulta [integración](./ARQUITECTURA_Y_PERMISOS.md#doc-arquitectura-integracion-y-stack) y el [inicio local del backend].
 
 No guardes credenciales ni secretos en archivos versionados.
-

@@ -1,12 +1,12 @@
 import {test,expect,type Page} from '@playwright/test';
 async function session(page:Page){
   await page.addInitScript(()=>localStorage.setItem('access_token','hito4-test-token'));
-  await page.route('http://localhost:3001/auth/me',route=>route.fulfill({json:{user:{id:1,nombre:'Prueba',rol:'Admin'},permissions:['logistica.ordenes.ver','logistica.ordenes.crear','logistica.cotizaciones_disponibles.ver','planta.ordenes.ver','planta.ciclos.crear'],capabilities:[],available_scopes:[{id:2,name:'Operación',kind:'DEPARTMENT'}],current_scope:{id:2,name:'Operación',kind:'DEPARTMENT'}}}));
+  await page.route('http://localhost:3002/auth/me',route=>route.fulfill({json:{user:{id:1,nombre:'Prueba',rol:'Admin'},permissions:['logistica.ordenes.ver','logistica.ordenes.crear','logistica.cotizaciones_disponibles.ver','planta.ordenes.ver','planta.ciclos.crear'],capabilities:[],available_scopes:[{id:2,name:'Operación',kind:'DEPARTMENT'}],current_scope:{id:2,name:'Operación',kind:'DEPARTMENT'}}}));
 }
 test('captures material lots, packaging, zero samples and N/A in a logistics order',async({page})=>{
   await session(page);
-  await page.route('http://localhost:3001/logistica/ordenes',route=>route.request().method()==='GET'?route.fulfill({json:[]}):route.fulfill({status:201,json:{id:1}}));
-  await page.route('http://localhost:3001/logistica/cotizaciones-aprobadas',route=>route.fulfill({json:[{id:1,consecutivo:'COT-IND-001',tipo_servicio:'INDUSTRIAL_ETO',total:105,cliente:{razon_social:'Cliente'}}]}));
+  await page.route('http://localhost:3002/logistica/ordenes',route=>route.request().method()==='GET'?route.fulfill({json:[]}):route.fulfill({status:201,json:{id:1}}));
+  await page.route('http://localhost:3002/logistica/cotizaciones-aprobadas',route=>route.fulfill({json:[{id:1,consecutivo:'COT-IND-001',tipo_servicio:'INDUSTRIAL_ETO',total:105,cliente:{razon_social:'Cliente'}}]}));
   await page.goto('/logistica');
   await page.getByRole('button',{name:'Generar Orden de Recolección'}).click();
   await page.getByLabel('Cotización aprobada').selectOption('1');
@@ -24,9 +24,9 @@ test('captures material lots, packaging, zero samples and N/A in a logistics ord
 });
 test('registers vapor with an operational date and separate drying, without inventing air time',async({page})=>{
   await session(page);
-  await page.route('http://localhost:3001/planta/protocolos',route=>route.fulfill({json:[{id:2,metodo:'VAPOR',version:1,especificaciones_json:{filas:[]}}]}));
-  await page.route('http://localhost:3001/planta/ordenes',route=>route.fulfill({json:[{id:1,metodo_esterilizacion:'VAPOR',materiales:[{id:1,descripcion:'Material',cantidad:1}]}]}));
-  await page.route('http://localhost:3001/planta/ciclos',route=>route.fulfill({status:201,json:{id:1}}));
+  await page.route('http://localhost:3002/planta/protocolos',route=>route.fulfill({json:[{id:2,metodo:'VAPOR',version:1,especificaciones_json:{filas:[]}}]}));
+  await page.route('http://localhost:3002/planta/ordenes',route=>route.fulfill({json:[{id:1,metodo_esterilizacion:'VAPOR',materiales:[{id:1,descripcion:'Material',cantidad:1}]}]}));
+  await page.route('http://localhost:3002/planta/ciclos',route=>route.fulfill({status:201,json:{id:1}}));
   await page.goto('/planta/ciclo/nuevo?orden_id=1');
   await expect(page.getByLabel('Método',{exact:true})).toHaveValue('VAPOR');
   await page.getByLabel('Equipo',{exact:true}).fill('V01');

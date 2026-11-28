@@ -17,7 +17,7 @@ for (const canEmit of [false, true]) {
             }),
           );
         });
-        await page.route('http://localhost:3001/auth/me', (route) =>
+        await page.route('http://localhost:3002/auth/me', (route) =>
           route.fulfill({
             json: {
               user: { id: 7, nombre: 'JUAN', rol: 'Comercial' },
@@ -35,7 +35,7 @@ for (const canEmit of [false, true]) {
             },
           }),
         );
-        await page.route('http://localhost:3001/cotizaciones', (route) =>
+        await page.route('http://localhost:3002/cotizaciones', (route) =>
           route.fulfill({
             json: [
               {

@@ -42,9 +42,16 @@ export function SessionProvider({ children, loadingFallback }: { children: React
         headers: scopeId ? { "x-scope-id": String(scopeId) } : {},
       });
       if (version !== generation.current) return;
+      const normalizedSession: Session = {
+        user: data.user ?? {},
+        permissions: Array.isArray(data.permissions) ? data.permissions : [],
+        capabilities: Array.isArray(data.capabilities) ? data.capabilities : [],
+        current_scope: data.current_scope ?? null,
+        available_scopes: Array.isArray(data.available_scopes) ? data.available_scopes : [],
+      };
       setError(false);
-      selected.current = data.current_scope?.id;
-      setSession(data);
+      selected.current = normalizedSession.current_scope?.id;
+      setSession(normalizedSession);
     } catch {
       if (version === generation.current) {
         selected.current = undefined;

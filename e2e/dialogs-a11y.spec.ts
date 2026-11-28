@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const API = "http://localhost:3001";
+const API = "http://localhost:3002";
 
 test("el diálogo de orden atrapa el foco, cierra con Escape y lo restaura", async ({
   page,

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const API = "http://localhost:3001";
+const API = "http://localhost:3002";
 const scope = { id: 2, name: "Comercial", kind: "DEPARTMENT" };
 async function session(page: Page, permissions: string[]) {
   await page.addInitScript(() => {

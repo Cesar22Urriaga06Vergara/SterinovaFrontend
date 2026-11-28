@@ -10,7 +10,7 @@ for (const allowed of [false, true]) {
     let sessionRequested!: () => void;
     const requested = new Promise<void>((resolve) => { sessionRequested = resolve; });
     const operationalRequests: string[] = [];
-    await page.route('http://localhost:3001/**', async (route) => {
+    await page.route('http://localhost:3002/**', async (route) => {
       if (new URL(route.request().url()).pathname === '/auth/me') {
         sessionRequested();
         await sessionGate;
@@ -46,7 +46,7 @@ test('session validation can retry without mounting protected views on failure',
   await page.addInitScript(() => localStorage.setItem('access_token', 'test-token'));
   let fail = true;
   let operationalRequests = 0;
-  await page.route('http://localhost:3001/**', async (route) => {
+  await page.route('http://localhost:3002/**', async (route) => {
     if (new URL(route.request().url()).pathname === '/auth/me') {
       await route.fulfill(fail ? { status: 500, json: { message: 'Fallo simulado' } } : { json: {
         user: { id: 7, nombre: 'Ana' }, permissions: ['logistica.ordenes.ver'],
@@ -73,7 +73,7 @@ test('expired sessions clear local credentials and return to login', async ({ pa
       localStorage.setItem('user', JSON.stringify({ nombre: 'Anterior' }));
     }
   });
-  await page.route('http://localhost:3001/auth/me', route => route.fulfill({ status: 401, json: {} }));
+  await page.route('http://localhost:3002/auth/me', route => route.fulfill({ status: 401, json: {} }));
   await page.goto('/logistica');
   await expect(page).toHaveURL('/login');
   expect(await page.evaluate(() => [localStorage.getItem('access_token'), localStorage.getItem('user')])).toEqual([null, null]);

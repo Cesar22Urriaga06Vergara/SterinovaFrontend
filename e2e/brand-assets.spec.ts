@@ -17,7 +17,7 @@ for (const path of ['/login', '/reset-password']) {
 
 test('sidebar uses the horizontal logo without changing navigation', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('access_token', 'brand-test'));
-  await page.route('http://localhost:3001/auth/me', route => route.fulfill({ json: {
+  await page.route('http://localhost:3002/auth/me', route => route.fulfill({ json: {
     user: { id: 1, nombre: 'Prueba' }, permissions: [], capabilities: [], current_scope: null, available_scopes: [],
   } }));
   await page.goto('/');

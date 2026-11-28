@@ -11,7 +11,7 @@ for (const scenario of scenarios) {
   test(`sidebar follows effective permissions: ${scenario.name}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.addInitScript(() => localStorage.setItem('access_token', 'sidebar-test'));
-    await page.route('http://localhost:3001/**', route => route.fulfill({ json:
+    await page.route('http://localhost:3002/**', route => route.fulfill({ json:
       new URL(route.request().url()).pathname === '/auth/me'
         ? { user: { id: 1, nombre: 'Prueba', profiles: [{ id: 1, code: 'admin', name: 'Administrador' }] }, permissions: scenario.permissions, capabilities: [], current_scope: null, available_scopes: [] }
         : [],

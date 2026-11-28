@@ -315,7 +315,7 @@ Fuentes: páginas bajo `src/app/(erp)/`, componentes PDF en `src/components/pdf/
 
 ### Pruebas E2E
 
-Ejecuta `npm run test:e2e` desde la raíz de `frontend_sterinova`. Playwright inicia el servidor local en `http://localhost:3004` y ejecuta Chromium en modo headless. La configuración de pruebas usa API en `http://localhost:3002`, aunque algunas intercepciones en `e2e/` siguen en `3001`. La suite está diseñada para ejecutarse sin backend ni base de datos.
+Ejecuta `npm run test:e2e` desde la raíz de `frontend_sterinova`. Playwright inicia el servidor local en `http://localhost:3004` y ejecuta Chromium en modo headless. La configuración y las intercepciones de pruebas usan la API en `http://localhost:3002`. La suite está diseñada para ejecutarse sin backend ni base de datos.
 
 Flujos cubiertos actualmente:
 
@@ -394,4 +394,3 @@ El fragmento ilustra la jerarquía de estados; reemplaza los valores de ejemplo 
 - Ejecuta `npm run test`, `npm run test:e2e` para recorridos críticos y `npm run build`. Consulta [Accesibilidad](./GUIA_UI_UX.md#doc-ui-ux-accesibilidad), [Flujos críticos](./GUIA_UI_UX.md#doc-ui-ux-flujos-criticos) y [Pruebas frontend](./DESARROLLO_Y_CALIDAD.md#doc-calidad-y-pruebas-pruebas-frontend).
 
 La gobernanza general, los commits y el checklist de pull request están en [CONTRIBUTING.md] y [la plantilla de pull request].
-

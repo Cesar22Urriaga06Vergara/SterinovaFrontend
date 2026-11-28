@@ -5,7 +5,7 @@ test.use({ colorScheme: 'dark' });
 for (const path of ['/', '/comercial/clientes', '/comercial/productos', '/comercial/cotizaciones']) {
   test(`clear workspace without technical selectors: ${path}`, async ({ page }, testInfo) => {
     await page.addInitScript(() => localStorage.setItem('access_token', 'appearance-test'));
-    await page.route('http://localhost:3001/**', route => {
+    await page.route('http://localhost:3002/**', route => {
       if (new URL(route.request().url()).pathname === '/auth/me') return route.fulfill({ json: {
         user: { id: 1, nombre: 'Administrador Sterinova' },
         permissions: ['clientes.ver', 'productos.gestionar', 'cotizaciones.ver', 'logistica.ordenes.ver', 'planta.ordenes.ver', 'calidad.ciclos.ver', 'usuarios.ver', 'formatos.ver'], capabilities: [],

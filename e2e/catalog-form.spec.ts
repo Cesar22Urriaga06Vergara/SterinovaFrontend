@@ -3,13 +3,13 @@ import { expect, test } from '@playwright/test';
 for (const rejected of [false, true]) {
   test(`catalog form submits without choosing an area (rejected=${rejected})`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('access_token', 'catalog-test'));
-    await page.route('http://localhost:3001/auth/me', route => route.fulfill({ json: {
+    await page.route('http://localhost:3002/auth/me', route => route.fulfill({ json: {
       user: { id: 1, nombre: 'Administrador' }, permissions: ['productos.gestionar'], capabilities: [],
       current_scope: rejected ? null : { id: 1, name: 'Global', kind: 'GLOBAL' },
       available_scopes: [{ id: 2, name: 'Comercial', kind: 'DEPARTMENT' }],
     } }));
     let payload: Record<string, unknown> | undefined;
-    await page.route('http://localhost:3001/productos', async route => {
+    await page.route('http://localhost:3002/productos', async route => {
       expect(route.request().headers()['x-scope-id']).toBeUndefined();
       if (route.request().method() === 'GET') return route.fulfill({ json: [] });
       payload = route.request().postDataJSON();

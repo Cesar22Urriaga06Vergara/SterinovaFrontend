@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 
 // Identity is now loaded from the backend instead of the stored user fixture.
 test.beforeEach(async ({ page }) => {
-  await page.route("http://localhost:3001/cotizaciones/iva-vigente", route => route.fulfill({ json: {
+  await page.route("http://localhost:3002/cotizaciones/iva-vigente", route => route.fulfill({ json: {
     id: 1, version: 1, tasa: "0.190000", vigente_desde: "2026-11-09T00:00:00Z",
   } }));
-  await page.route("http://localhost:3001/auth/me", route => route.fulfill({ json: {
+  await page.route("http://localhost:3002/auth/me", route => route.fulfill({ json: {
     user: { id: 1, nombre: "Ana", rol: "Admin" },
     permissions: ["cotizaciones.ver", "cotizaciones.crear", "cotizaciones.previsualizar", "cotizaciones.descargar", "cotizaciones.editar", "cotizaciones.emitir"],
     current_scope: { id: 2, name: "Comercial", kind: "DEPARTMENT" },
@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 test("inicia sesión y guarda una cotización con los siete tipos disponibles", async ({
   page,
 }) => {
-  await page.route("http://localhost:3001/auth/login", (route) =>
+  await page.route("http://localhost:3002/auth/login", (route) =>
     route.fulfill({
       json: {
         access_token: "e2e-test-token",
@@ -38,7 +38,7 @@ test("inicia sesión y guarda una cotización con los siete tipos disponibles", 
   const customersRequested = new Promise<void>((resolve) => {
     markCustomersRequested = resolve;
   });
-  await page.route("http://localhost:3001/clientes", async (route) => {
+  await page.route("http://localhost:3002/clientes", async (route) => {
     markCustomersRequested();
     await customersGate;
     await route.fulfill({
@@ -55,7 +55,7 @@ test("inicia sesión y guarda una cotización con los siete tipos disponibles", 
       ],
     });
   });
-  await page.route("http://localhost:3001/cotizaciones*", async (route) => {
+  await page.route("http://localhost:3002/cotizaciones*", async (route) => {
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
 
@@ -141,7 +141,7 @@ test("muestra la carga y descarga el PDF oficial de una cotización", async ({
       }),
     );
   });
-  await page.route("http://localhost:3001/cotizaciones", (route) =>
+  await page.route("http://localhost:3002/cotizaciones", (route) =>
     route.fulfill({
       json: [
         {
@@ -179,7 +179,7 @@ test("muestra la carga y descarga el PDF oficial de una cotización", async ({
     markRequestStarted = resolve;
   });
   await page.route(
-    "http://localhost:3001/cotizaciones/42/descargar",
+    "http://localhost:3002/cotizaciones/42/descargar",
     async (route) => {
     markRequestStarted();
     await responseGate;

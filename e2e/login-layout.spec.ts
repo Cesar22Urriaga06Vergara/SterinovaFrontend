@@ -4,7 +4,7 @@ for (const mobile of [false, true]) {
   test(`corporate login keeps access usable (${mobile ? 'mobile' : 'desktop'})`, async ({ page }, testInfo) => {
     await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
     let submissions = 0;
-    await page.route('http://localhost:3001/auth/login', route => {
+    await page.route('http://localhost:3002/auth/login', route => {
       submissions++;
       return route.fulfill({ status: 401, json: { message: 'Credenciales inválidas' } });
     });

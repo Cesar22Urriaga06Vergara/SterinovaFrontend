@@ -1,7 +1,7 @@
 ﻿import { expect, test, type Page } from '@playwright/test';
 async function setup(page: Page, overrides = {}, permissions = ['cotizaciones.ver', 'cotizaciones.editar']) {
   await page.addInitScript(() => localStorage.setItem('access_token', 'test-token'));
-  await page.route('http://localhost:3001/auth/me', route => route.fulfill({json: {
+  await page.route('http://localhost:3002/auth/me', route => route.fulfill({json: {
     user: {id: 27, nombre: 'Comercial', rol: 'Comercial'}, permissions, capabilities: [],
     current_scope: {id: 2, name: 'Ventas', kind: 'DEPARTMENT'}, available_scopes: [{id: 2, name: 'Ventas', kind: 'DEPARTMENT'}],
   }}));
@@ -9,14 +9,14 @@ async function setup(page: Page, overrides = {}, permissions = ['cotizaciones.ve
     version: 3, cliente_id: 12, tipo_servicio: 'LAVANDERIA', condiciones_comerciales: 'Contado',
     iva_tasa: '0.050000', iva_version_id: 2, subtotal: 100, iva: 5, total: 105,
     items: [{id: 90, descripcion: 'Servicio existente', cantidad: 1, valor_unitario: 100, valor_total: 100}], ...overrides};
-  await page.route('http://localhost:3001/clientes', route => route.fulfill({json: [{id: 12, razon_social: 'Cliente existente'}, {id: 13, razon_social: 'Cliente nuevo'}]}));
-  await page.route('http://localhost:3001/cotizaciones', route => route.fulfill({json: [quote]}));
-  await page.route('http://localhost:3001/cotizaciones/42', route => route.fulfill({json: quote}));
+  await page.route('http://localhost:3002/clientes', route => route.fulfill({json: [{id: 12, razon_social: 'Cliente existente'}, {id: 13, razon_social: 'Cliente nuevo'}]}));
+  await page.route('http://localhost:3002/cotizaciones', route => route.fulfill({json: [quote]}));
+  await page.route('http://localhost:3002/cotizaciones/42', route => route.fulfill({json: quote}));
 }
 test('loads and edits the full draft using its stored tax and version', async ({page}) => {
   await setup(page);
   let saved = false;
-  await page.route('http://localhost:3001/cotizaciones/42', route => {
+  await page.route('http://localhost:3002/cotizaciones/42', route => {
     if (route.request().method() !== 'PUT') return route.fallback();
     expect(route.request().postDataJSON()).toMatchObject({version: 3, cliente_id: 13, tipo_servicio: 'INSUMOS', condiciones_comerciales: 'Crédito',
       items: [{descripcion: 'Servicio modificado', cantidad: 2, valor_unitario: 100}]});
@@ -54,7 +54,7 @@ test('blocks forced editing of issued quotes and users without edit permission',
 test('keeps unsaved values on conflict and requires reloading before another save', async ({page}) => {
   await setup(page);
   let writes = 0;
-  await page.route('http://localhost:3001/cotizaciones/42', route => {
+  await page.route('http://localhost:3002/cotizaciones/42', route => {
     if (route.request().method() !== 'PUT') return route.fallback();
     writes++;
     return route.fulfill({status: 409, json: {message: 'La cotización cambió. Recargue el borrador antes de guardar.'}});

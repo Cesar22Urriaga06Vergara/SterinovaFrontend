@@ -4,7 +4,7 @@ for (const permission of ['', 'logistica.ordenes.crear', 'logistica.recepciones.
   test(`logistics actions follow effective permissions: ${permission || 'read only'}`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('access_token', 'test-token'));
     let approvedRequests = 0;
-    await page.route('http://localhost:3001/**', async (route) => {
+    await page.route('http://localhost:3002/**', async (route) => {
       const pathname = new URL(route.request().url()).pathname;
       if (pathname === '/auth/me') {
         await route.fulfill({ json: {
