@@ -26,6 +26,6 @@ Abre http://localhost:3004. La URL base del cliente API se configura con `NEXT_P
 
 ## Documentación
 
-Empieza por [fuentes vigentes](docs/FUENTES_VIGENTES.md). Consulta [CONTRIBUTING.md](CONTRIBUTING.md) para commits, componentes, accesibilidad y pruebas; usa la [plantilla de pull request](.github/PULL_REQUEST_TEMPLATE.md) al proponer cambios. El [fuentes vigentes](docs/FUENTES_VIGENTES.md) reúne arquitectura, desarrollo local y UI/UX.
+Consulta [Fuentes vigentes](docs/FUENTES_VIGENTES.md) para arquitectura, reglas y desarrollo.
 
 Las reglas de negocio oficiales y la documentación de arquitectura viven en el repositorio Backend. Consulta [las reglas de negocio](../Sterinova-Backend/docs/REQUISITOS_Y_REGLAS.md) y [la arquitectura](../Sterinova-Backend/docs/ARQUITECTURA_Y_CONTRATOS.md) para más detalles.
