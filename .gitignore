@@ -107,3 +107,18 @@ __pycache__/
 /.playwright-mcp/
 /CREDENCIALES-LOCALES.md
 /docs/local/CREDENCIALES_PRUEBAS_LOCAL.md
+
+# Local credentials and generated artifacts
+id_rsa
+id_ed25519
+*.ppk
+.aws/credentials
+.npmrc
+.pypirc
+token.json
+tokens.json
+credentials.json
+service-account.json
+*.sqlite.gz
+dist/
+/public/*.map

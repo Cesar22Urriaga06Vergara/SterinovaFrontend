@@ -22,13 +22,21 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      - run: npx --no-install next typegen
       - run: npx --no-install tsc --noEmit
       - run: npm run build
       - name: Reject publicly served source maps
         shell: bash
         run: |
-          test -n "$(find .next/static -type f -name '*.js' -print -quit)"
-          test -z "$(find .next/static public -type f -name '*.map' -print -quit)"
-          if grep -rlE '^[[:space:]]*//[#@][[:space:]]*sourceMappingURL=|/\*[#@][[:space:]]*sourceMappingURL=' .next/static --include='*.js' --include='*.css'; then
+          javascript="$(find .next/static -type f -name '*.js' -print -quit)"
+          test -n "$javascript"
+          maps="$(find .next/static public -type f -name '*.map' -print)"
+          if [[ -n "$maps" ]]; then
+            printf 'Public source maps:\n%s\n' "$maps"
             exit 1
+          fi
+          if grep -rlE --include='*.js' --include='*.css' '//[#@][[:space:]]*sourceMappingURL=|/\*[#@][[:space:]]*sourceMappingURL=' .next/static public; then
+            exit 1
+          else
+            test "$?" -eq 1
           fi
