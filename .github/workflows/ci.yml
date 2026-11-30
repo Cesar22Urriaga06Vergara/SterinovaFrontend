@@ -1,0 +1,34 @@
+name: CI
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main, dev]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npx --no-install tsc --noEmit
+      - run: npm run build
+      - name: Reject publicly served source maps
+        shell: bash
+        run: |
+          test -n "$(find .next/static -type f -name '*.js' -print -quit)"
+          test -z "$(find .next/static public -type f -name '*.map' -print -quit)"
+          if grep -rlE '^[[:space:]]*//[#@][[:space:]]*sourceMappingURL=|/\*[#@][[:space:]]*sourceMappingURL=' .next/static --include='*.js' --include='*.css'; then
+            exit 1
+          fi
