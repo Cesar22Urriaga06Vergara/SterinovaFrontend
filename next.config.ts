@@ -2,9 +2,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  productionBrowserSourceMaps: false,
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
+    serverSourceMaps: false,
     instantInsights: {
       validationLevel: "manual-warning",
     },
@@ -19,6 +21,10 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      ...["/Logo1.png", "/certificaciones-icontec-iqnet.jpeg", "/sello-calidad.png", "/Integrantes.jpg"].map((source) => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=300, must-revalidate" }],
+      })),
       {
         source: "/:path*",
         headers: [
